@@ -1,0 +1,90 @@
+*{box-sizing:border-box}
+:root{font-size:16px}
+/* A lab page selector otherwise overrides the sized :root used by Story overlay panes. */
+:root:has(#root){font-size:var(--fs,16px)}
+body{margin:0;background:var(--bg-lab);color:var(--text-body);font-family:var(--font-primary)}
+/* Header: one row from 900px up, at most 64px (final UI standard §5). Sized by the shared `shell` container query.
+   Nav sits after the brand; tools on the right; the Menu button always opens the sheet, which carries the story pack and every
+   tool the row drops at narrower widths (Talk track, version, Reset). Sign-in rides in the row (as pingone-LAB). */
+.shell-bar{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:8px 16px;min-height:56px;padding:6px 16px;background:var(--box-dark);color:var(--on-box);border-bottom:1px solid var(--shell-edge)}
+.shell-bar>.shell-brand{flex:0 0 auto}
+.shell-brand{display:flex;align-items:center;gap:.65rem;font-weight:750}
+.shell-brand__text{display:flex;flex-direction:column;min-width:0}
+.shell-brand h1{margin:0;white-space:nowrap;font-size:var(--fs-lg)}
+.shell-brand__tag{font-weight:500;white-space:nowrap;font-size:var(--fs-xs)}
+.brand-mark{color:var(--on-box-line)}
+.shell-bar>.top-menu{display:flex;align-items:center;gap:8px;flex:1 1 0;min-width:0;margin-left:auto}
+.shell-bar .top-menu__row{display:flex;align-items:center;flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-end;gap:6px;min-width:0}
+.shell-bar .top-menu__signin-slot{position:static;transform:none;white-space:nowrap;order:2;color:var(--on-box)}
+.shell-bar .top-menu__row{order:1}
+.shell-bar .tbtn.shell__menu{display:inline-flex}
+.shell-bar .top-menu__row>*,.shell-bar .top-menu__signin-slot>*{flex:0 0 auto}
+.shell-bar .seg{flex-wrap:nowrap;white-space:nowrap}
+.shell-bar .shell-nav{order:-1;display:flex;align-items:center;gap:4px;margin-right:auto;flex:0 0 auto}
+.shell-bar .shell-nav a{display:inline-flex;align-items:center;padding:5px 12px;border-radius:var(--r-md);color:var(--on-box);text-decoration:none;font-weight:var(--w-semi);white-space:nowrap}
+.shell-bar .shell-nav a:hover{background:color-mix(in srgb,var(--on-box) 10%,transparent)}
+.shell-bar .shell-nav a[aria-current=page]{background:color-mix(in srgb,var(--on-box) 16%,transparent);box-shadow:inset 0 -3px 0 var(--on-box-line);color:var(--on-box);font-weight:var(--w-bold)}
+.shell-bar .top-menu__row>[data-testid=talk-track-toggle],.shell-bar .top-menu__row>[data-testid=version]{display:none}
+.app-story-mobile,.app-pack,.app-signin{display:none}
+/* The sheet is a page-coloured panel. */
+.shell-bar .sheet .shell-nav{display:grid;gap:8px;margin:0}
+.shell-bar .sheet .shell-nav a{color:var(--text)}
+.shell-bar .sheet .shell-nav a[aria-current=page]{color:var(--text);background:var(--surface-2);box-shadow:inset 0 -3px 0 var(--accent-line)}
+.shell-bar .sheet .app-pack{display:grid;gap:4px;color:var(--text);font-weight:var(--w-semi)}
+@container shell (max-width:1799px){.shell-bar .top-menu__signin-slot{font-size:0;gap:6px}.shell-bar .top-menu__signin-slot>*{font-size:var(--fs-sm)}}
+@container shell (max-width:1699px){.shell-bar .top-menu__row>[data-testid=reset],.shell-bar .top-menu__row>[data-testid=shelf-link]{display:none}.shell-bar .shell-brand__tag{display:none}}
+@container shell (max-width:1499px){.shell-bar .top-menu__row>[data-testid=presenter],.shell-bar .top-menu__row>[data-testid=help-link]{display:none}}
+@container shell (max-width:1299px){.shell-bar .top-menu__row>.top-menu__extra,.shell-bar .top-menu__row>[data-testid=view-menu]{display:none}.shell-bar .sheet .app-story-mobile{display:block}.shell-bar .shell-nav a{padding-inline:8px}}
+@container shell (max-width:1099px){.shell-bar .top-menu__signin-slot{display:none}.shell-bar .sheet .app-signin{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--text)}.shell-bar .shell-brand h1{font-size:var(--fs-md)}}
+@container shell (max-width:599px){.shell-bar .top-menu__row>.shell-nav{display:none}.shell-bar>.shell-brand{flex:1 1 auto;min-width:0}.shell-bar .shell-brand .brand-mark{display:none}.shell-bar .shell-brand h1{white-space:normal;font-size:var(--fs-sm);line-height:1.15}.shell-bar>.top-menu{flex:none}}
+button,a,input,select{min-height:40px}
+.shell-bar button,.shell-bar a,.shell-bar select{min-height:0}
+.app{min-height:100vh}
+main{max-width:1500px;margin:0 auto;padding:1rem}
+/* Local theme corrections keep pinned shared files byte-identical. */
+/* P9 exception is recorded in AgentRunTab.jsx: Send is the one primary inside the pinned AgentColumn. */
+.story-toggle{font-size:.8125rem}
+.story-bar{font-size:.8125rem}
+.story-chip,.story-warn{font-size:.8125rem}
+.ro-lane{border-left-width:1px}
+.ro-error{border-left-width:1px}
+.ro-chain-missing{font-style:normal}
+.ro-time .ro-expand{font-size:.8125rem}
+.page-section{max-width:1100px;margin:0 auto}
+.section-intro{max-width:850px}
+.section-intro h2,.page-section>h2{margin:.35rem 0 .65rem;letter-spacing:-.025em}
+.agent-tab>.agentcol{min-height:590px}
+/* The agent column's dock is sticky to its column's foot: keep the next section clear of it. */
+.agent-tab{margin-bottom:28px}
+.run-details{margin-top:.75rem;padding:.65rem;border:1px solid var(--border);border-radius:10px}
+.run-details summary{cursor:pointer}
+.page-error{margin:1rem}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1rem;min-width:0}
+/* The misuse panel inside the Beat: neutral buttons (red is only the primary and Deny), results as word + shape chips. */
+.misuse{margin-top:.75rem;border-top:1px solid var(--border);padding-top:.6rem}
+.misuse summary{cursor:pointer;font-weight:var(--w-semi)}
+.misuse p{margin:.4rem 0}
+.misuse__buttons{display:flex;flex-wrap:wrap;gap:.4rem}
+.misuse__buttons button{flex:1 1 calc(50% - .4rem);min-width:0;text-align:left;overflow-wrap:anywhere}
+.misuse__results{list-style:none;padding:0;margin:.6rem 0 0;display:grid;gap:.4rem}
+.misuse__results li{overflow-wrap:anywhere}
+/* How it works */
+.how__lede{max-width:850px}
+.how__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin-top:1rem}
+.how__steps{margin:.25rem 0 .75rem;padding-left:1.4rem;display:grid;gap:.35rem}
+.how .kv{margin:0}
+.lab-footer{text-align:center;color:var(--muted);padding:1.5rem;font-size:var(--fs-xs)}
+.skip-link{position:absolute;left:-10000px}
+.skip-link:focus{left:1rem;top:1rem;z-index:10000;background:var(--surface);color:var(--text);padding:1rem}
+.evcol__view{min-height:310px}
+/* Sequence view: centre the fitted drawing in its scroller and give the stage room, so a
+   two-lane run does not hug the left edge of a wide pane (lab layout fix, shared file pinned). */
+.sq-scroll{display:grid;justify-items:center}
+.sq-stage{padding:6px 4px 2px}
+.rl-f{grid-template-columns:minmax(0,1fr)}
+.rl-f>*{min-width:0;max-width:100%}
+.gw,.json{max-width:100%}
+/* The bar is the shell container, so its own padding changes by viewport width. */
+@media(max-width:599px){button,select,input{min-height:44px}.shell-bar button{min-height:44px}.shell-bar{gap:8px;padding:3px 10px}}
+@media(max-width:700px){main{padding:.65rem}.page-section{padding:.2rem}.how__grid{grid-template-columns:1fr}.misuse__buttons button{flex:1 1 100%}}
+.face-frame{display:block;width:100%;border:0}

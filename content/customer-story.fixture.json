@@ -1,0 +1,12 @@
+{
+  "schema": "recognize-story-fixture/1",
+  "customerConfig": "customer.config.example.json",
+  "defaultPack": "airlines",
+  "castTokens": {
+    "organization": "{{cast.org}}",
+    "agent": "{{cast.agent}}",
+    "member": "{{cast.member}}"
+  },
+  "greeting": "{{cast.org}} · {{cast.agent}}",
+  "disclosure": "PingAir Airlines, Emma Hartley and her flights, refunds and miles are fictional. The agent is scripted and its tools are simulated in Mock and in Real."
+}

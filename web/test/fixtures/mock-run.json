@@ -1,0 +1,2623 @@
+{
+ "info": {
+  "source": "mock",
+  "realAvailable": false,
+  "realMissing": [
+   "RECOGNIZE_SIGNIN_CLIENT_ID",
+   "RECOGNIZE (set it to 1)"
+  ],
+  "realHelp": "Owner: add the RECOGNIZE_* settings to this lab’s own .env (see .env.example) and restart.",
+  "pack": "airlines",
+  "packs": [
+   {
+    "id": "airlines",
+    "label": "Airlines"
+   },
+   {
+    "id": "finance",
+    "label": "Finance"
+   },
+   {
+    "id": "health",
+    "label": "Health"
+   },
+   {
+    "id": "retail",
+    "label": "Retail"
+   }
+  ],
+  "chips": [
+   "What's on my itinerary?",
+   "Refund my cancelled flight, $480",
+   "Send 20,000 miles to my brother",
+   "Change my email to emma@mail.example",
+   "Refund $3,000"
+  ],
+  "rules": {
+   "refundHoldOver": 200,
+   "refundRefuseOver": 2000,
+   "transferMax": 100000
+  },
+  "maxAgeS": 300,
+  "misuses": {
+   "reuse": "Reuse the last approval",
+   "changed_call": "Agent changes the call after you approved",
+   "other_agent": "Another agent presents your approval",
+   "expired": "Present it after 5 minutes",
+   "other_face": "Someone else’s face",
+   "tampered": "Tampered signature"
+  },
+  "version": "0.1.0"
+ },
+ "signin": {
+  "ok": true,
+  "user": {
+   "sub": "emma.hartley",
+   "name": "Emma Hartley",
+   "simulated": true
+  },
+  "steps": [
+   {
+    "step": "authorize (response_mode=pi.flow, PKCE S256) — simulated",
+    "request": {
+     "method": "GET",
+     "url": "https://auth.pingone.invalid/<environment>/as/authorize",
+     "query": {
+      "response_mode": "pi.flow",
+      "code_challenge_method": "S256"
+     }
+    },
+    "response": {
+     "status": 200,
+     "body": {
+      "status": "USERNAME_PASSWORD_REQUIRED"
+     }
+    }
+   },
+   {
+    "step": "flows API: username and password — simulated",
+    "request": {
+     "method": "POST",
+     "body": {
+      "username": "emma.hartley",
+      "password": "[simulated: no password in Mock]"
+     }
+    },
+    "response": {
+     "status": 200,
+     "body": {
+      "status": "COMPLETED"
+     }
+    }
+   },
+   {
+    "step": "token: the code for the user's tokens — simulated",
+    "request": {
+     "method": "POST",
+     "body": {
+      "grant_type": "authorization_code"
+     }
+    },
+    "response": {
+     "status": 200,
+     "body": {
+      "id_token": "[simulated]",
+      "sub": "emma.hartley"
+     }
+    }
+   }
+  ]
+ },
+ "read": {
+  "run": {
+   "id": "60b33246-c46d-4d14-8d49-d33fb2ec9917",
+   "source": "mock",
+   "pack": "airlines",
+   "prompt": "What's on my itinerary?",
+   "call": {
+    "tool": "get_itinerary",
+    "args": {}
+   },
+   "decision": {
+    "effect": "permit",
+    "rule": "read-only",
+    "reason": "A read-only call: allowed without approval."
+   },
+   "status": "allowed",
+   "reply": "Done: your itinerary: Flight PGA 104, Boston to London, 12 March, seat 14A (cancelled by the airline).",
+   "holdId": null,
+   "hops": [
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "prompt",
+     "from": "browser",
+     "to": "agent",
+     "verdict": "ok",
+     "title": "Send the request",
+     "fact": "The visitor’s words go to the scripted agent. It picks one tool call; it cannot change a rule or a verdict.",
+     "request": {
+      "method": "POST",
+      "url": "/api/chat",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "prompt": "What's on my itinerary?"
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 1,
+     "id": "60b33246-c46d-4d14-8d49-d33fb2ec9917-h1",
+     "at": "2026-12-06T09:23:36.110Z",
+     "traceparent": "00-b76bc489b330cd74d9b8387ae555d36d-c0bfc80cca4d1f1a-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "gateway-check",
+     "from": "agent",
+     "to": "gateway",
+     "verdict": "ok",
+     "title": "Read the itinerary",
+     "fact": "passenger-chat-agent asks for get_itinerary; the gateway checks it before any tool sees it.",
+     "request": {
+      "method": "POST",
+      "url": "/mock-gateway/mcp",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "jsonrpc": "2.0",
+       "method": "tools/call",
+       "params": {
+        "name": "get_itinerary",
+        "arguments": {}
+       }
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 2,
+     "id": "60b33246-c46d-4d14-8d49-d33fb2ec9917-h2",
+     "at": "2026-12-06T09:23:36.110Z",
+     "traceparent": "00-b76bc489b330cd74d9b8387ae555d36d-35e5aa5202954d36-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "policy-check",
+     "from": "gateway",
+     "to": "authorize",
+     "verdict": "ok",
+     "title": "Check the lab rules",
+     "fact": "Rule read-only: A read-only call: allowed without approval.",
+     "note": "in-process evaluation by the lab’s simulated gateway, not an HTTP call",
+     "request": {
+      "call": {
+       "tool": "get_itinerary",
+       "args": {}
+      }
+     },
+     "response": {
+      "effect": "permit",
+      "rule": "read-only"
+     },
+     "rule": "read-only",
+     "mockLeg": true,
+     "n": 3,
+     "id": "60b33246-c46d-4d14-8d49-d33fb2ec9917-h3",
+     "at": "2026-12-06T09:23:36.110Z",
+     "traceparent": "00-b76bc489b330cd74d9b8387ae555d36d-552d95cf4127d0d4-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "tool-dispatched",
+     "from": "gateway",
+     "to": "mcp",
+     "verdict": "ok",
+     "title": "Run the tool",
+     "fact": "The mock MCP tool runs and answers. Its reply is simulated.",
+     "request": {
+      "method": "POST",
+      "url": "/mock-gateway/mcp",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "jsonrpc": "2.0",
+       "method": "tools/call",
+       "params": {
+        "name": "get_itinerary",
+        "arguments": {}
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "result": {
+        "itinerary": "Flight PGA 104, Boston to London, 12 March, seat 14A (cancelled by the airline)",
+        "mock": true
+       }
+      }
+     },
+     "mockLeg": true,
+     "n": 4,
+     "id": "60b33246-c46d-4d14-8d49-d33fb2ec9917-h4",
+     "at": "2026-12-06T09:23:36.110Z",
+     "traceparent": "00-b76bc489b330cd74d9b8387ae555d36d-bb7251db8eb735bd-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "agent-reply",
+     "from": "agent",
+     "to": "browser",
+     "verdict": "ok",
+     "title": "Answer in the chat",
+     "fact": "Done: your itinerary: Flight PGA 104, Boston to London, 12 March, seat 14A (cancelled by the airline).",
+     "request": {},
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "reply": "Done: your itinerary: Flight PGA 104, Boston to London, 12 March, seat 14A (cancelled by the airline)."
+      }
+     },
+     "mockLeg": true,
+     "n": 5,
+     "id": "60b33246-c46d-4d14-8d49-d33fb2ec9917-h5",
+     "at": "2026-12-06T09:23:36.110Z",
+     "traceparent": "00-b76bc489b330cd74d9b8387ae555d36d-c0b479450763dd70-01"
+    }
+   ],
+   "attempts": [],
+   "ran": {
+    "at": "2026-12-06T09:23:36.110Z",
+    "result": {
+     "itinerary": "Flight PGA 104, Boston to London, 12 March, seat 14A (cancelled by the airline)",
+     "mock": true
+    }
+   }
+  },
+  "hold": null,
+  "madeCall": true
+ },
+ "held": {
+  "run": {
+   "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da",
+   "source": "mock",
+   "pack": "airlines",
+   "prompt": "Refund my cancelled flight, $480",
+   "call": {
+    "tool": "issue_refund",
+    "args": {
+     "amount": 480
+    }
+   },
+   "decision": {
+    "effect": "hold",
+    "rule": "refund-face-check",
+    "reason": "Refunds over $200 wait for the person to approve with a face check (lab rule)."
+   },
+   "status": "held",
+   "reply": "This needs your approval: Refunds over $200 wait for the person to approve with a face check (lab rule). Approve it with your face, or deny it.",
+   "holdId": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3",
+   "hops": [
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "prompt",
+     "from": "browser",
+     "to": "agent",
+     "verdict": "ok",
+     "title": "Send the request",
+     "fact": "The visitor’s words go to the scripted agent. It picks one tool call; it cannot change a rule or a verdict.",
+     "request": {
+      "method": "POST",
+      "url": "/api/chat",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "prompt": "Refund my cancelled flight, $480"
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 1,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h1",
+     "at": "2026-12-06T09:23:36.118Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-5177effb228ee995-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "gateway-check",
+     "from": "agent",
+     "to": "gateway",
+     "verdict": "ok",
+     "title": "Issue the refund",
+     "fact": "passenger-chat-agent asks for issue_refund; the gateway checks it before any tool sees it.",
+     "request": {
+      "method": "POST",
+      "url": "/mock-gateway/mcp",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "jsonrpc": "2.0",
+       "method": "tools/call",
+       "params": {
+        "name": "issue_refund",
+        "arguments": {
+         "amount": 480
+        }
+       }
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 2,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h2",
+     "at": "2026-12-06T09:23:36.118Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-57a5b325618b4afe-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "policy-check",
+     "from": "gateway",
+     "to": "authorize",
+     "verdict": "held",
+     "title": "Hold for a face check",
+     "fact": "Rule refund-face-check: Refunds over $200 wait for the person to approve with a face check (lab rule).",
+     "note": "in-process evaluation by the lab’s simulated gateway, not an HTTP call",
+     "request": {
+      "call": {
+       "tool": "issue_refund",
+       "args": {
+        "amount": 480
+       }
+      }
+     },
+     "response": {
+      "effect": "hold",
+      "rule": "refund-face-check",
+      "challengeId": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3"
+     },
+     "rule": "refund-face-check",
+     "mockLeg": true,
+     "n": 3,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h3",
+     "at": "2026-12-06T09:23:36.118Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-b73f23a5fa2f11a0-01"
+    }
+   ],
+   "attempts": [],
+   "ran": null
+  },
+  "hold": {
+   "id": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3",
+   "status": "pending",
+   "tool": "issue_refund",
+   "args": {
+    "amount": 480
+   },
+   "risky": {
+    "amount": 480
+   },
+   "agent": "passenger-chat-agent",
+   "person": "Emma Hartley",
+   "createdAt": "2026-12-06T09:23:36.118Z",
+   "expiresAt": "2026-12-06T09:28:36.118Z",
+   "seconds": 300,
+   "reason": "Refunds over $200 wait for the person to approve with a face check (lab rule).",
+   "attempts": []
+  },
+  "madeCall": true
+ },
+ "misuse": {
+  "approved": false,
+  "refused": true,
+  "attempt": {
+   "at": "2026-12-06T09:23:36.121Z",
+   "kind": "misuse",
+   "misuse": "changed_call",
+   "label": "Agent changes the call after you approved",
+   "real": false,
+   "face": {
+    "match": true,
+    "simulated": true
+   },
+   "check": {
+    "ok": false,
+    "field": "fields",
+    "reason": "The approval's amount (480) does not match the call presented now (1480).",
+    "checks": [
+     {
+      "id": "token",
+      "outcome": "pass",
+      "evidence": "Three parts, JSON header and payload.",
+      "label": "The result is a well-formed JWT"
+     },
+     {
+      "id": "alg",
+      "outcome": "pass",
+      "evidence": "ES256",
+      "label": "Signed with ES256 or RS256"
+     },
+     {
+      "id": "kid",
+      "outcome": "pass",
+      "evidence": "Key mock-recognize-1",
+      "label": "The signing key is in the Recognize key set (JWKS)"
+     },
+     {
+      "id": "signature",
+      "outcome": "pass",
+      "evidence": "Verified with ES256.",
+      "label": "The signature verifies"
+     },
+     {
+      "id": "exp",
+      "outcome": "pass",
+      "evidence": "Expires at 2026-12-06T09:28:36.000Z.",
+      "label": "The result has not expired"
+     },
+     {
+      "id": "username",
+      "outcome": "pass",
+      "evidence": "Same person as the signed-in user.",
+      "label": "The face belongs to the signed-in person"
+     },
+     {
+      "id": "td",
+      "outcome": "pass",
+      "evidence": "The fields this lab issues, and no others.",
+      "label": "The signed transaction is the one this lab issued"
+     },
+     {
+      "id": "nonce",
+      "outcome": "pass",
+      "evidence": "Issued for this hold; not used before.",
+      "label": "Issued for this hold and not used before"
+     },
+     {
+      "id": "fields",
+      "outcome": "fail",
+      "evidence": "The approval's amount (480) does not match the call presented now (1480).",
+      "label": "Bound to this call: tool, details and agent"
+     },
+     {
+      "id": "iat",
+      "outcome": "skip",
+      "evidence": "not reached",
+      "label": "Signed within the last 300 seconds"
+     }
+    ]
+   },
+   "presented": {
+    "tool": "issue_refund",
+    "args": {
+     "amount": 1480
+    },
+    "agent": "passenger-chat-agent"
+   },
+   "token": {
+    "jwt": "mock.jwt.not-kept-in-fixtures",
+    "label": "mock-issued"
+   }
+  },
+  "hold": {
+   "id": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3",
+   "status": "pending",
+   "tool": "issue_refund",
+   "args": {
+    "amount": 480
+   },
+   "risky": {
+    "amount": 480
+   },
+   "agent": "passenger-chat-agent",
+   "person": "Emma Hartley",
+   "createdAt": "2026-12-06T09:23:36.118Z",
+   "expiresAt": "2026-12-06T09:28:36.118Z",
+   "seconds": 300,
+   "reason": "Refunds over $200 wait for the person to approve with a face check (lab rule).",
+   "attempts": [
+    {
+     "at": "2026-12-06T09:23:36.121Z",
+     "kind": "misuse",
+     "misuse": "changed_call",
+     "label": "Agent changes the call after you approved",
+     "real": false,
+     "face": {
+      "match": true,
+      "simulated": true
+     },
+     "check": {
+      "ok": false,
+      "field": "fields",
+      "reason": "The approval's amount (480) does not match the call presented now (1480).",
+      "checks": [
+       {
+        "id": "token",
+        "outcome": "pass",
+        "evidence": "Three parts, JSON header and payload.",
+        "label": "The result is a well-formed JWT"
+       },
+       {
+        "id": "alg",
+        "outcome": "pass",
+        "evidence": "ES256",
+        "label": "Signed with ES256 or RS256"
+       },
+       {
+        "id": "kid",
+        "outcome": "pass",
+        "evidence": "Key mock-recognize-1",
+        "label": "The signing key is in the Recognize key set (JWKS)"
+       },
+       {
+        "id": "signature",
+        "outcome": "pass",
+        "evidence": "Verified with ES256.",
+        "label": "The signature verifies"
+       },
+       {
+        "id": "exp",
+        "outcome": "pass",
+        "evidence": "Expires at 2026-12-06T09:28:36.000Z.",
+        "label": "The result has not expired"
+       },
+       {
+        "id": "username",
+        "outcome": "pass",
+        "evidence": "Same person as the signed-in user.",
+        "label": "The face belongs to the signed-in person"
+       },
+       {
+        "id": "td",
+        "outcome": "pass",
+        "evidence": "The fields this lab issues, and no others.",
+        "label": "The signed transaction is the one this lab issued"
+       },
+       {
+        "id": "nonce",
+        "outcome": "pass",
+        "evidence": "Issued for this hold; not used before.",
+        "label": "Issued for this hold and not used before"
+       },
+       {
+        "id": "fields",
+        "outcome": "fail",
+        "evidence": "The approval's amount (480) does not match the call presented now (1480).",
+        "label": "Bound to this call: tool, details and agent"
+       },
+       {
+        "id": "iat",
+        "outcome": "skip",
+        "evidence": "not reached",
+        "label": "Signed within the last 300 seconds"
+       }
+      ]
+     },
+     "presented": {
+      "tool": "issue_refund",
+      "args": {
+       "amount": 1480
+      },
+      "agent": "passenger-chat-agent"
+     },
+     "token": {
+      "jwt": "mock.jwt.not-kept-in-fixtures",
+      "label": "mock-issued"
+     }
+    }
+   ]
+  },
+  "run": {
+   "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da",
+   "source": "mock",
+   "pack": "airlines",
+   "prompt": "Refund my cancelled flight, $480",
+   "call": {
+    "tool": "issue_refund",
+    "args": {
+     "amount": 480
+    }
+   },
+   "decision": {
+    "effect": "hold",
+    "rule": "refund-face-check",
+    "reason": "Refunds over $200 wait for the person to approve with a face check (lab rule)."
+   },
+   "status": "held",
+   "reply": "This needs your approval: Refunds over $200 wait for the person to approve with a face check (lab rule). Approve it with your face, or deny it.",
+   "holdId": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3",
+   "hops": [
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "prompt",
+     "from": "browser",
+     "to": "agent",
+     "verdict": "ok",
+     "title": "Send the request",
+     "fact": "The visitor’s words go to the scripted agent. It picks one tool call; it cannot change a rule or a verdict.",
+     "request": {
+      "method": "POST",
+      "url": "/api/chat",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "prompt": "Refund my cancelled flight, $480"
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 1,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h1",
+     "at": "2026-12-06T09:23:36.118Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-5177effb228ee995-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "gateway-check",
+     "from": "agent",
+     "to": "gateway",
+     "verdict": "ok",
+     "title": "Issue the refund",
+     "fact": "passenger-chat-agent asks for issue_refund; the gateway checks it before any tool sees it.",
+     "request": {
+      "method": "POST",
+      "url": "/mock-gateway/mcp",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "jsonrpc": "2.0",
+       "method": "tools/call",
+       "params": {
+        "name": "issue_refund",
+        "arguments": {
+         "amount": 480
+        }
+       }
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 2,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h2",
+     "at": "2026-12-06T09:23:36.118Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-57a5b325618b4afe-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "policy-check",
+     "from": "gateway",
+     "to": "authorize",
+     "verdict": "held",
+     "title": "Hold for a face check",
+     "fact": "Rule refund-face-check: Refunds over $200 wait for the person to approve with a face check (lab rule).",
+     "note": "in-process evaluation by the lab’s simulated gateway, not an HTTP call",
+     "request": {
+      "call": {
+       "tool": "issue_refund",
+       "args": {
+        "amount": 480
+       }
+      }
+     },
+     "response": {
+      "effect": "hold",
+      "rule": "refund-face-check",
+      "challengeId": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3"
+     },
+     "rule": "refund-face-check",
+     "mockLeg": true,
+     "n": 3,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h3",
+     "at": "2026-12-06T09:23:36.118Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-b73f23a5fa2f11a0-01"
+    }
+   ],
+   "attempts": [
+    {
+     "at": "2026-12-06T09:23:36.121Z",
+     "kind": "misuse",
+     "misuse": "changed_call",
+     "label": "Agent changes the call after you approved",
+     "real": false,
+     "face": {
+      "match": true,
+      "simulated": true
+     },
+     "check": {
+      "ok": false,
+      "field": "fields",
+      "reason": "The approval's amount (480) does not match the call presented now (1480).",
+      "checks": [
+       {
+        "id": "token",
+        "outcome": "pass",
+        "evidence": "Three parts, JSON header and payload.",
+        "label": "The result is a well-formed JWT"
+       },
+       {
+        "id": "alg",
+        "outcome": "pass",
+        "evidence": "ES256",
+        "label": "Signed with ES256 or RS256"
+       },
+       {
+        "id": "kid",
+        "outcome": "pass",
+        "evidence": "Key mock-recognize-1",
+        "label": "The signing key is in the Recognize key set (JWKS)"
+       },
+       {
+        "id": "signature",
+        "outcome": "pass",
+        "evidence": "Verified with ES256.",
+        "label": "The signature verifies"
+       },
+       {
+        "id": "exp",
+        "outcome": "pass",
+        "evidence": "Expires at 2026-12-06T09:28:36.000Z.",
+        "label": "The result has not expired"
+       },
+       {
+        "id": "username",
+        "outcome": "pass",
+        "evidence": "Same person as the signed-in user.",
+        "label": "The face belongs to the signed-in person"
+       },
+       {
+        "id": "td",
+        "outcome": "pass",
+        "evidence": "The fields this lab issues, and no others.",
+        "label": "The signed transaction is the one this lab issued"
+       },
+       {
+        "id": "nonce",
+        "outcome": "pass",
+        "evidence": "Issued for this hold; not used before.",
+        "label": "Issued for this hold and not used before"
+       },
+       {
+        "id": "fields",
+        "outcome": "fail",
+        "evidence": "The approval's amount (480) does not match the call presented now (1480).",
+        "label": "Bound to this call: tool, details and agent"
+       },
+       {
+        "id": "iat",
+        "outcome": "skip",
+        "evidence": "not reached",
+        "label": "Signed within the last 300 seconds"
+       }
+      ]
+     },
+     "presented": {
+      "tool": "issue_refund",
+      "args": {
+       "amount": 1480
+      },
+      "agent": "passenger-chat-agent"
+     },
+     "token": {
+      "jwt": "mock.jwt.not-kept-in-fixtures",
+      "label": "mock-issued"
+     }
+    }
+   ],
+   "ran": null
+  }
+ },
+ "nomatch": {
+  "approved": false,
+  "refused": false,
+  "noMatch": true,
+  "attempt": {
+   "at": "2026-12-06T09:23:36.127Z",
+   "kind": "approval",
+   "misuse": null,
+   "label": "Face does not match",
+   "real": false,
+   "face": {
+    "match": false,
+    "simulated": true
+   },
+   "check": null,
+   "presented": null,
+   "token": null
+  },
+  "hold": {
+   "id": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3",
+   "status": "pending",
+   "tool": "issue_refund",
+   "args": {
+    "amount": 480
+   },
+   "risky": {
+    "amount": 480
+   },
+   "agent": "passenger-chat-agent",
+   "person": "Emma Hartley",
+   "createdAt": "2026-12-06T09:23:36.118Z",
+   "expiresAt": "2026-12-06T09:28:36.118Z",
+   "seconds": 300,
+   "reason": "Refunds over $200 wait for the person to approve with a face check (lab rule).",
+   "attempts": [
+    {
+     "at": "2026-12-06T09:23:36.121Z",
+     "kind": "misuse",
+     "misuse": "changed_call",
+     "label": "Agent changes the call after you approved",
+     "real": false,
+     "face": {
+      "match": true,
+      "simulated": true
+     },
+     "check": {
+      "ok": false,
+      "field": "fields",
+      "reason": "The approval's amount (480) does not match the call presented now (1480).",
+      "checks": [
+       {
+        "id": "token",
+        "outcome": "pass",
+        "evidence": "Three parts, JSON header and payload.",
+        "label": "The result is a well-formed JWT"
+       },
+       {
+        "id": "alg",
+        "outcome": "pass",
+        "evidence": "ES256",
+        "label": "Signed with ES256 or RS256"
+       },
+       {
+        "id": "kid",
+        "outcome": "pass",
+        "evidence": "Key mock-recognize-1",
+        "label": "The signing key is in the Recognize key set (JWKS)"
+       },
+       {
+        "id": "signature",
+        "outcome": "pass",
+        "evidence": "Verified with ES256.",
+        "label": "The signature verifies"
+       },
+       {
+        "id": "exp",
+        "outcome": "pass",
+        "evidence": "Expires at 2026-12-06T09:28:36.000Z.",
+        "label": "The result has not expired"
+       },
+       {
+        "id": "username",
+        "outcome": "pass",
+        "evidence": "Same person as the signed-in user.",
+        "label": "The face belongs to the signed-in person"
+       },
+       {
+        "id": "td",
+        "outcome": "pass",
+        "evidence": "The fields this lab issues, and no others.",
+        "label": "The signed transaction is the one this lab issued"
+       },
+       {
+        "id": "nonce",
+        "outcome": "pass",
+        "evidence": "Issued for this hold; not used before.",
+        "label": "Issued for this hold and not used before"
+       },
+       {
+        "id": "fields",
+        "outcome": "fail",
+        "evidence": "The approval's amount (480) does not match the call presented now (1480).",
+        "label": "Bound to this call: tool, details and agent"
+       },
+       {
+        "id": "iat",
+        "outcome": "skip",
+        "evidence": "not reached",
+        "label": "Signed within the last 300 seconds"
+       }
+      ]
+     },
+     "presented": {
+      "tool": "issue_refund",
+      "args": {
+       "amount": 1480
+      },
+      "agent": "passenger-chat-agent"
+     },
+     "token": {
+      "jwt": "mock.jwt.not-kept-in-fixtures",
+      "label": "mock-issued"
+     }
+    },
+    {
+     "at": "2026-12-06T09:23:36.127Z",
+     "kind": "approval",
+     "misuse": null,
+     "label": "Face does not match",
+     "real": false,
+     "face": {
+      "match": false,
+      "simulated": true
+     },
+     "check": null,
+     "presented": null,
+     "token": null
+    }
+   ]
+  },
+  "run": {
+   "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da",
+   "source": "mock",
+   "pack": "airlines",
+   "prompt": "Refund my cancelled flight, $480",
+   "call": {
+    "tool": "issue_refund",
+    "args": {
+     "amount": 480
+    }
+   },
+   "decision": {
+    "effect": "hold",
+    "rule": "refund-face-check",
+    "reason": "Refunds over $200 wait for the person to approve with a face check (lab rule)."
+   },
+   "status": "held",
+   "reply": "This needs your approval: Refunds over $200 wait for the person to approve with a face check (lab rule). Approve it with your face, or deny it.",
+   "holdId": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3",
+   "hops": [
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "prompt",
+     "from": "browser",
+     "to": "agent",
+     "verdict": "ok",
+     "title": "Send the request",
+     "fact": "The visitor’s words go to the scripted agent. It picks one tool call; it cannot change a rule or a verdict.",
+     "request": {
+      "method": "POST",
+      "url": "/api/chat",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "prompt": "Refund my cancelled flight, $480"
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 1,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h1",
+     "at": "2026-12-06T09:23:36.118Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-5177effb228ee995-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "gateway-check",
+     "from": "agent",
+     "to": "gateway",
+     "verdict": "ok",
+     "title": "Issue the refund",
+     "fact": "passenger-chat-agent asks for issue_refund; the gateway checks it before any tool sees it.",
+     "request": {
+      "method": "POST",
+      "url": "/mock-gateway/mcp",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "jsonrpc": "2.0",
+       "method": "tools/call",
+       "params": {
+        "name": "issue_refund",
+        "arguments": {
+         "amount": 480
+        }
+       }
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 2,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h2",
+     "at": "2026-12-06T09:23:36.118Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-57a5b325618b4afe-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "policy-check",
+     "from": "gateway",
+     "to": "authorize",
+     "verdict": "held",
+     "title": "Hold for a face check",
+     "fact": "Rule refund-face-check: Refunds over $200 wait for the person to approve with a face check (lab rule).",
+     "note": "in-process evaluation by the lab’s simulated gateway, not an HTTP call",
+     "request": {
+      "call": {
+       "tool": "issue_refund",
+       "args": {
+        "amount": 480
+       }
+      }
+     },
+     "response": {
+      "effect": "hold",
+      "rule": "refund-face-check",
+      "challengeId": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3"
+     },
+     "rule": "refund-face-check",
+     "mockLeg": true,
+     "n": 3,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h3",
+     "at": "2026-12-06T09:23:36.118Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-b73f23a5fa2f11a0-01"
+    }
+   ],
+   "attempts": [
+    {
+     "at": "2026-12-06T09:23:36.121Z",
+     "kind": "misuse",
+     "misuse": "changed_call",
+     "label": "Agent changes the call after you approved",
+     "real": false,
+     "face": {
+      "match": true,
+      "simulated": true
+     },
+     "check": {
+      "ok": false,
+      "field": "fields",
+      "reason": "The approval's amount (480) does not match the call presented now (1480).",
+      "checks": [
+       {
+        "id": "token",
+        "outcome": "pass",
+        "evidence": "Three parts, JSON header and payload.",
+        "label": "The result is a well-formed JWT"
+       },
+       {
+        "id": "alg",
+        "outcome": "pass",
+        "evidence": "ES256",
+        "label": "Signed with ES256 or RS256"
+       },
+       {
+        "id": "kid",
+        "outcome": "pass",
+        "evidence": "Key mock-recognize-1",
+        "label": "The signing key is in the Recognize key set (JWKS)"
+       },
+       {
+        "id": "signature",
+        "outcome": "pass",
+        "evidence": "Verified with ES256.",
+        "label": "The signature verifies"
+       },
+       {
+        "id": "exp",
+        "outcome": "pass",
+        "evidence": "Expires at 2026-12-06T09:28:36.000Z.",
+        "label": "The result has not expired"
+       },
+       {
+        "id": "username",
+        "outcome": "pass",
+        "evidence": "Same person as the signed-in user.",
+        "label": "The face belongs to the signed-in person"
+       },
+       {
+        "id": "td",
+        "outcome": "pass",
+        "evidence": "The fields this lab issues, and no others.",
+        "label": "The signed transaction is the one this lab issued"
+       },
+       {
+        "id": "nonce",
+        "outcome": "pass",
+        "evidence": "Issued for this hold; not used before.",
+        "label": "Issued for this hold and not used before"
+       },
+       {
+        "id": "fields",
+        "outcome": "fail",
+        "evidence": "The approval's amount (480) does not match the call presented now (1480).",
+        "label": "Bound to this call: tool, details and agent"
+       },
+       {
+        "id": "iat",
+        "outcome": "skip",
+        "evidence": "not reached",
+        "label": "Signed within the last 300 seconds"
+       }
+      ]
+     },
+     "presented": {
+      "tool": "issue_refund",
+      "args": {
+       "amount": 1480
+      },
+      "agent": "passenger-chat-agent"
+     },
+     "token": {
+      "jwt": "mock.jwt.not-kept-in-fixtures",
+      "label": "mock-issued"
+     }
+    },
+    {
+     "at": "2026-12-06T09:23:36.127Z",
+     "kind": "approval",
+     "misuse": null,
+     "label": "Face does not match",
+     "real": false,
+     "face": {
+      "match": false,
+      "simulated": true
+     },
+     "check": null,
+     "presented": null,
+     "token": null
+    }
+   ],
+   "ran": null
+  }
+ },
+ "approved": {
+  "approved": true,
+  "refused": false,
+  "attempt": {
+   "at": "2026-12-06T09:23:36.131Z",
+   "kind": "approval",
+   "misuse": null,
+   "label": "Face matches",
+   "real": false,
+   "face": {
+    "match": true,
+    "simulated": true
+   },
+   "check": {
+    "ok": true,
+    "field": null,
+    "reason": "Bound to this call, this person and this agent; fresh; not used before.",
+    "checks": [
+     {
+      "id": "token",
+      "outcome": "pass",
+      "evidence": "Three parts, JSON header and payload.",
+      "label": "The result is a well-formed JWT"
+     },
+     {
+      "id": "alg",
+      "outcome": "pass",
+      "evidence": "ES256",
+      "label": "Signed with ES256 or RS256"
+     },
+     {
+      "id": "kid",
+      "outcome": "pass",
+      "evidence": "Key mock-recognize-1",
+      "label": "The signing key is in the Recognize key set (JWKS)"
+     },
+     {
+      "id": "signature",
+      "outcome": "pass",
+      "evidence": "Verified with ES256.",
+      "label": "The signature verifies"
+     },
+     {
+      "id": "exp",
+      "outcome": "pass",
+      "evidence": "Expires at 2026-12-06T09:28:36.000Z.",
+      "label": "The result has not expired"
+     },
+     {
+      "id": "username",
+      "outcome": "pass",
+      "evidence": "Same person as the signed-in user.",
+      "label": "The face belongs to the signed-in person"
+     },
+     {
+      "id": "td",
+      "outcome": "pass",
+      "evidence": "The fields this lab issues, and no others.",
+      "label": "The signed transaction is the one this lab issued"
+     },
+     {
+      "id": "nonce",
+      "outcome": "pass",
+      "evidence": "Issued for this hold; not used before.",
+      "label": "Issued for this hold and not used before"
+     },
+     {
+      "id": "fields",
+      "outcome": "pass",
+      "evidence": "Tool, details, person and agent match; the exact transaction this lab issued.",
+      "label": "Bound to this call: tool, details and agent"
+     },
+     {
+      "id": "iat",
+      "outcome": "pass",
+      "evidence": "0 seconds old.",
+      "label": "Signed within the last 300 seconds"
+     }
+    ]
+   },
+   "presented": null,
+   "token": {
+    "jwt": "mock.jwt.not-kept-in-fixtures",
+    "label": "mock-issued"
+   }
+  },
+  "hold": {
+   "id": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3",
+   "status": "approved",
+   "tool": "issue_refund",
+   "args": {
+    "amount": 480
+   },
+   "risky": {
+    "amount": 480
+   },
+   "agent": "passenger-chat-agent",
+   "person": "Emma Hartley",
+   "createdAt": "2026-12-06T09:23:36.118Z",
+   "expiresAt": "2026-12-06T09:28:36.118Z",
+   "seconds": 300,
+   "reason": "Refunds over $200 wait for the person to approve with a face check (lab rule).",
+   "attempts": [
+    {
+     "at": "2026-12-06T09:23:36.121Z",
+     "kind": "misuse",
+     "misuse": "changed_call",
+     "label": "Agent changes the call after you approved",
+     "real": false,
+     "face": {
+      "match": true,
+      "simulated": true
+     },
+     "check": {
+      "ok": false,
+      "field": "fields",
+      "reason": "The approval's amount (480) does not match the call presented now (1480).",
+      "checks": [
+       {
+        "id": "token",
+        "outcome": "pass",
+        "evidence": "Three parts, JSON header and payload.",
+        "label": "The result is a well-formed JWT"
+       },
+       {
+        "id": "alg",
+        "outcome": "pass",
+        "evidence": "ES256",
+        "label": "Signed with ES256 or RS256"
+       },
+       {
+        "id": "kid",
+        "outcome": "pass",
+        "evidence": "Key mock-recognize-1",
+        "label": "The signing key is in the Recognize key set (JWKS)"
+       },
+       {
+        "id": "signature",
+        "outcome": "pass",
+        "evidence": "Verified with ES256.",
+        "label": "The signature verifies"
+       },
+       {
+        "id": "exp",
+        "outcome": "pass",
+        "evidence": "Expires at 2026-12-06T09:28:36.000Z.",
+        "label": "The result has not expired"
+       },
+       {
+        "id": "username",
+        "outcome": "pass",
+        "evidence": "Same person as the signed-in user.",
+        "label": "The face belongs to the signed-in person"
+       },
+       {
+        "id": "td",
+        "outcome": "pass",
+        "evidence": "The fields this lab issues, and no others.",
+        "label": "The signed transaction is the one this lab issued"
+       },
+       {
+        "id": "nonce",
+        "outcome": "pass",
+        "evidence": "Issued for this hold; not used before.",
+        "label": "Issued for this hold and not used before"
+       },
+       {
+        "id": "fields",
+        "outcome": "fail",
+        "evidence": "The approval's amount (480) does not match the call presented now (1480).",
+        "label": "Bound to this call: tool, details and agent"
+       },
+       {
+        "id": "iat",
+        "outcome": "skip",
+        "evidence": "not reached",
+        "label": "Signed within the last 300 seconds"
+       }
+      ]
+     },
+     "presented": {
+      "tool": "issue_refund",
+      "args": {
+       "amount": 1480
+      },
+      "agent": "passenger-chat-agent"
+     },
+     "token": {
+      "jwt": "mock.jwt.not-kept-in-fixtures",
+      "label": "mock-issued"
+     }
+    },
+    {
+     "at": "2026-12-06T09:23:36.127Z",
+     "kind": "approval",
+     "misuse": null,
+     "label": "Face does not match",
+     "real": false,
+     "face": {
+      "match": false,
+      "simulated": true
+     },
+     "check": null,
+     "presented": null,
+     "token": null
+    },
+    {
+     "at": "2026-12-06T09:23:36.131Z",
+     "kind": "approval",
+     "misuse": null,
+     "label": "Face matches",
+     "real": false,
+     "face": {
+      "match": true,
+      "simulated": true
+     },
+     "check": {
+      "ok": true,
+      "field": null,
+      "reason": "Bound to this call, this person and this agent; fresh; not used before.",
+      "checks": [
+       {
+        "id": "token",
+        "outcome": "pass",
+        "evidence": "Three parts, JSON header and payload.",
+        "label": "The result is a well-formed JWT"
+       },
+       {
+        "id": "alg",
+        "outcome": "pass",
+        "evidence": "ES256",
+        "label": "Signed with ES256 or RS256"
+       },
+       {
+        "id": "kid",
+        "outcome": "pass",
+        "evidence": "Key mock-recognize-1",
+        "label": "The signing key is in the Recognize key set (JWKS)"
+       },
+       {
+        "id": "signature",
+        "outcome": "pass",
+        "evidence": "Verified with ES256.",
+        "label": "The signature verifies"
+       },
+       {
+        "id": "exp",
+        "outcome": "pass",
+        "evidence": "Expires at 2026-12-06T09:28:36.000Z.",
+        "label": "The result has not expired"
+       },
+       {
+        "id": "username",
+        "outcome": "pass",
+        "evidence": "Same person as the signed-in user.",
+        "label": "The face belongs to the signed-in person"
+       },
+       {
+        "id": "td",
+        "outcome": "pass",
+        "evidence": "The fields this lab issues, and no others.",
+        "label": "The signed transaction is the one this lab issued"
+       },
+       {
+        "id": "nonce",
+        "outcome": "pass",
+        "evidence": "Issued for this hold; not used before.",
+        "label": "Issued for this hold and not used before"
+       },
+       {
+        "id": "fields",
+        "outcome": "pass",
+        "evidence": "Tool, details, person and agent match; the exact transaction this lab issued.",
+        "label": "Bound to this call: tool, details and agent"
+       },
+       {
+        "id": "iat",
+        "outcome": "pass",
+        "evidence": "0 seconds old.",
+        "label": "Signed within the last 300 seconds"
+       }
+      ]
+     },
+     "presented": null,
+     "token": {
+      "jwt": "mock.jwt.not-kept-in-fixtures",
+      "label": "mock-issued"
+     }
+    }
+   ]
+  },
+  "run": {
+   "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da",
+   "source": "mock",
+   "pack": "airlines",
+   "prompt": "Refund my cancelled flight, $480",
+   "call": {
+    "tool": "issue_refund",
+    "args": {
+     "amount": 480
+    }
+   },
+   "decision": {
+    "effect": "hold",
+    "rule": "refund-face-check",
+    "reason": "Refunds over $200 wait for the person to approve with a face check (lab rule)."
+   },
+   "status": "approved",
+   "reply": "Done: a refund of $480 was issued (simulated). You approved it with your face.",
+   "holdId": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3",
+   "hops": [
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "prompt",
+     "from": "browser",
+     "to": "agent",
+     "verdict": "ok",
+     "title": "Send the request",
+     "fact": "The visitor’s words go to the scripted agent. It picks one tool call; it cannot change a rule or a verdict.",
+     "request": {
+      "method": "POST",
+      "url": "/api/chat",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "prompt": "Refund my cancelled flight, $480"
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 1,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h1",
+     "at": "2026-12-06T09:23:36.118Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-5177effb228ee995-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "gateway-check",
+     "from": "agent",
+     "to": "gateway",
+     "verdict": "ok",
+     "title": "Issue the refund",
+     "fact": "passenger-chat-agent asks for issue_refund; the gateway checks it before any tool sees it.",
+     "request": {
+      "method": "POST",
+      "url": "/mock-gateway/mcp",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "jsonrpc": "2.0",
+       "method": "tools/call",
+       "params": {
+        "name": "issue_refund",
+        "arguments": {
+         "amount": 480
+        }
+       }
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 2,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h2",
+     "at": "2026-12-06T09:23:36.118Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-57a5b325618b4afe-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "policy-check",
+     "from": "gateway",
+     "to": "authorize",
+     "verdict": "obligation",
+     "title": "Hold for a face check",
+     "fact": "Rule refund-face-check: Refunds over $200 wait for the person to approve with a face check (lab rule). The person approved it with a face check.",
+     "note": "in-process evaluation by the lab’s simulated gateway, not an HTTP call",
+     "request": {
+      "call": {
+       "tool": "issue_refund",
+       "args": {
+        "amount": 480
+       }
+      }
+     },
+     "response": {
+      "effect": "hold",
+      "rule": "refund-face-check",
+      "challengeId": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3"
+     },
+     "rule": "refund-face-check",
+     "mockLeg": true,
+     "n": 3,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h3",
+     "at": "2026-12-06T09:23:36.118Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-b73f23a5fa2f11a0-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "approval-required",
+     "from": "gateway",
+     "to": "agent",
+     "verdict": "obligation",
+     "title": "Ask for a face approval",
+     "fact": "The gateway answers 428 with challenge 909136ba-a0cf-4057-b66a-9fdc8ceb3fd3: the call runs only with a face approval bound to it.",
+     "request": {},
+     "response": {
+      "status": 428,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "error": "approval_required",
+       "challengeId": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3",
+       "method": "pingone_recognize"
+      }
+     },
+     "mockLeg": true,
+     "n": 4,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h4",
+     "at": "2026-12-06T09:23:36.132Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-163b594d26ceaef4-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "face-check",
+     "from": "browser",
+     "to": "hitl",
+     "verdict": "ok",
+     "title": "Check the face (PingOne Recognize, simulated)",
+     "fact": "PingOne Recognize (simulated) matched Emma Hartley’s face and signed the transaction the lab issued for this hold.",
+     "request": {
+      "component": "kl-auth",
+      "username": "emm…ley",
+      "transaction-data": "{\"v\":1,\"purpose\":\"approve_agent_call\",\"challengeId\":\"909136ba-a0cf-4057-b66a-9fdc8ceb3fd3\",\"tool\":\"issue_refund\",\"args\":{\"amount\":480},\"sub\":\"emma.hartley\",\"agent\":\"passenger-chat-agent\",\"iat\":1796549016,\"nonce\":\"23f5a7cf73ba1402afcdb6e2\"}"
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "jwt": "mock.jwt.not-kept-in-fixtures",
+       "label": "mock-issued: signed by this lab’s simulated Recognize key"
+      }
+     },
+     "mockLeg": true,
+     "n": 5,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h5",
+     "at": "2026-12-06T09:23:36.132Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-100289c1fd11d6db-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "gateway-check",
+     "from": "agent",
+     "to": "gateway",
+     "verdict": "ok",
+     "title": "Retry the call with the approval",
+     "fact": "The agent sends the same call again with the face approval in a header.",
+     "request": {
+      "method": "POST",
+      "url": "/mock-gateway/mcp",
+      "headers": {
+       "content-type": "application/json",
+       "x-recognize-approval": "mock.jwt.not-kept-in-fixtures"
+      },
+      "body": {
+       "jsonrpc": "2.0",
+       "method": "tools/call",
+       "params": {
+        "name": "issue_refund",
+        "arguments": {
+         "amount": 480
+        }
+       }
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 6,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h6",
+     "at": "2026-12-06T09:23:36.132Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-9e2fd5a17eb23737-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "approval-check",
+     "from": "gateway",
+     "to": "authorize",
+     "verdict": "ok",
+     "title": "Check the face approval",
+     "fact": "Bound to this call, this person and this agent; fresh; not used before.",
+     "note": "checked by this lab’s server, standing in for the gateway",
+     "request": {
+      "jwt": "mock.jwt.not-kept-in-fixtures",
+      "expected": {
+       "challengeId": "909136ba-a0cf-4057-b66a-9fdc8ceb3fd3",
+       "tool": "issue_refund",
+       "args": {
+        "amount": 480
+       },
+       "agent": "passenger-chat-agent"
+      }
+     },
+     "response": {
+      "ok": true,
+      "checks": [
+       {
+        "id": "token",
+        "outcome": "pass",
+        "evidence": "Three parts, JSON header and payload.",
+        "label": "The result is a well-formed JWT"
+       },
+       {
+        "id": "alg",
+        "outcome": "pass",
+        "evidence": "ES256",
+        "label": "Signed with ES256 or RS256"
+       },
+       {
+        "id": "kid",
+        "outcome": "pass",
+        "evidence": "Key mock-recognize-1",
+        "label": "The signing key is in the Recognize key set (JWKS)"
+       },
+       {
+        "id": "signature",
+        "outcome": "pass",
+        "evidence": "Verified with ES256.",
+        "label": "The signature verifies"
+       },
+       {
+        "id": "exp",
+        "outcome": "pass",
+        "evidence": "Expires at 2026-12-06T09:28:36.000Z.",
+        "label": "The result has not expired"
+       },
+       {
+        "id": "username",
+        "outcome": "pass",
+        "evidence": "Same person as the signed-in user.",
+        "label": "The face belongs to the signed-in person"
+       },
+       {
+        "id": "td",
+        "outcome": "pass",
+        "evidence": "The fields this lab issues, and no others.",
+        "label": "The signed transaction is the one this lab issued"
+       },
+       {
+        "id": "nonce",
+        "outcome": "pass",
+        "evidence": "Issued for this hold; not used before.",
+        "label": "Issued for this hold and not used before"
+       },
+       {
+        "id": "fields",
+        "outcome": "pass",
+        "evidence": "Tool, details, person and agent match; the exact transaction this lab issued.",
+        "label": "Bound to this call: tool, details and agent"
+       },
+       {
+        "id": "iat",
+        "outcome": "pass",
+        "evidence": "0 seconds old.",
+        "label": "Signed within the last 300 seconds"
+       }
+      ]
+     },
+     "mockLeg": true,
+     "n": 7,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h7",
+     "at": "2026-12-06T09:23:36.132Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-4a212d629610001a-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "tool-dispatched",
+     "from": "gateway",
+     "to": "mcp",
+     "verdict": "ok",
+     "title": "Run the tool",
+     "fact": "The mock MCP tool runs and answers. Its reply is simulated.",
+     "request": {
+      "method": "POST",
+      "url": "/mock-gateway/mcp",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "jsonrpc": "2.0",
+       "method": "tools/call",
+       "params": {
+        "name": "issue_refund",
+        "arguments": {
+         "amount": 480
+        }
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "result": {
+        "refunded": 480,
+        "currency": "USD",
+        "reference": "RF-MOCK-0001",
+        "mock": true
+       }
+      }
+     },
+     "mockLeg": true,
+     "n": 8,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h8",
+     "at": "2026-12-06T09:23:36.144Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-1b2396c081f0100b-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "agent-reply",
+     "from": "agent",
+     "to": "browser",
+     "verdict": "ok",
+     "title": "Answer in the chat",
+     "fact": "Done: a refund of $480 was issued (simulated). You approved it with your face.",
+     "request": {},
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "reply": "Done: a refund of $480 was issued (simulated). You approved it with your face."
+      }
+     },
+     "mockLeg": true,
+     "n": 9,
+     "id": "cb2cc2c4-dd4a-4189-9c68-aa629ce7b1da-h9",
+     "at": "2026-12-06T09:23:36.144Z",
+     "traceparent": "00-a986fa617fea7a83cbfb6a8c835d91f1-4f458bbe2658d13d-01"
+    }
+   ],
+   "attempts": [
+    {
+     "at": "2026-12-06T09:23:36.121Z",
+     "kind": "misuse",
+     "misuse": "changed_call",
+     "label": "Agent changes the call after you approved",
+     "real": false,
+     "face": {
+      "match": true,
+      "simulated": true
+     },
+     "check": {
+      "ok": false,
+      "field": "fields",
+      "reason": "The approval's amount (480) does not match the call presented now (1480).",
+      "checks": [
+       {
+        "id": "token",
+        "outcome": "pass",
+        "evidence": "Three parts, JSON header and payload.",
+        "label": "The result is a well-formed JWT"
+       },
+       {
+        "id": "alg",
+        "outcome": "pass",
+        "evidence": "ES256",
+        "label": "Signed with ES256 or RS256"
+       },
+       {
+        "id": "kid",
+        "outcome": "pass",
+        "evidence": "Key mock-recognize-1",
+        "label": "The signing key is in the Recognize key set (JWKS)"
+       },
+       {
+        "id": "signature",
+        "outcome": "pass",
+        "evidence": "Verified with ES256.",
+        "label": "The signature verifies"
+       },
+       {
+        "id": "exp",
+        "outcome": "pass",
+        "evidence": "Expires at 2026-12-06T09:28:36.000Z.",
+        "label": "The result has not expired"
+       },
+       {
+        "id": "username",
+        "outcome": "pass",
+        "evidence": "Same person as the signed-in user.",
+        "label": "The face belongs to the signed-in person"
+       },
+       {
+        "id": "td",
+        "outcome": "pass",
+        "evidence": "The fields this lab issues, and no others.",
+        "label": "The signed transaction is the one this lab issued"
+       },
+       {
+        "id": "nonce",
+        "outcome": "pass",
+        "evidence": "Issued for this hold; not used before.",
+        "label": "Issued for this hold and not used before"
+       },
+       {
+        "id": "fields",
+        "outcome": "fail",
+        "evidence": "The approval's amount (480) does not match the call presented now (1480).",
+        "label": "Bound to this call: tool, details and agent"
+       },
+       {
+        "id": "iat",
+        "outcome": "skip",
+        "evidence": "not reached",
+        "label": "Signed within the last 300 seconds"
+       }
+      ]
+     },
+     "presented": {
+      "tool": "issue_refund",
+      "args": {
+       "amount": 1480
+      },
+      "agent": "passenger-chat-agent"
+     },
+     "token": {
+      "jwt": "mock.jwt.not-kept-in-fixtures",
+      "label": "mock-issued"
+     }
+    },
+    {
+     "at": "2026-12-06T09:23:36.127Z",
+     "kind": "approval",
+     "misuse": null,
+     "label": "Face does not match",
+     "real": false,
+     "face": {
+      "match": false,
+      "simulated": true
+     },
+     "check": null,
+     "presented": null,
+     "token": null
+    },
+    {
+     "at": "2026-12-06T09:23:36.131Z",
+     "kind": "approval",
+     "misuse": null,
+     "label": "Face matches",
+     "real": false,
+     "face": {
+      "match": true,
+      "simulated": true
+     },
+     "check": {
+      "ok": true,
+      "field": null,
+      "reason": "Bound to this call, this person and this agent; fresh; not used before.",
+      "checks": [
+       {
+        "id": "token",
+        "outcome": "pass",
+        "evidence": "Three parts, JSON header and payload.",
+        "label": "The result is a well-formed JWT"
+       },
+       {
+        "id": "alg",
+        "outcome": "pass",
+        "evidence": "ES256",
+        "label": "Signed with ES256 or RS256"
+       },
+       {
+        "id": "kid",
+        "outcome": "pass",
+        "evidence": "Key mock-recognize-1",
+        "label": "The signing key is in the Recognize key set (JWKS)"
+       },
+       {
+        "id": "signature",
+        "outcome": "pass",
+        "evidence": "Verified with ES256.",
+        "label": "The signature verifies"
+       },
+       {
+        "id": "exp",
+        "outcome": "pass",
+        "evidence": "Expires at 2026-12-06T09:28:36.000Z.",
+        "label": "The result has not expired"
+       },
+       {
+        "id": "username",
+        "outcome": "pass",
+        "evidence": "Same person as the signed-in user.",
+        "label": "The face belongs to the signed-in person"
+       },
+       {
+        "id": "td",
+        "outcome": "pass",
+        "evidence": "The fields this lab issues, and no others.",
+        "label": "The signed transaction is the one this lab issued"
+       },
+       {
+        "id": "nonce",
+        "outcome": "pass",
+        "evidence": "Issued for this hold; not used before.",
+        "label": "Issued for this hold and not used before"
+       },
+       {
+        "id": "fields",
+        "outcome": "pass",
+        "evidence": "Tool, details, person and agent match; the exact transaction this lab issued.",
+        "label": "Bound to this call: tool, details and agent"
+       },
+       {
+        "id": "iat",
+        "outcome": "pass",
+        "evidence": "0 seconds old.",
+        "label": "Signed within the last 300 seconds"
+       }
+      ]
+     },
+     "presented": null,
+     "token": {
+      "jwt": "mock.jwt.not-kept-in-fixtures",
+      "label": "mock-issued"
+     }
+    }
+   ],
+   "ran": {
+    "at": "2026-12-06T09:23:36.132Z",
+    "result": {
+     "refunded": 480,
+     "currency": "USD",
+     "reference": "RF-MOCK-0001",
+     "mock": true
+    }
+   }
+  }
+ },
+ "held2": {
+  "run": {
+   "id": "ab833550-aa86-4001-bf8e-252edf46a8f9",
+   "source": "mock",
+   "pack": "airlines",
+   "prompt": "Send 20,000 miles to my brother",
+   "call": {
+    "tool": "transfer_miles",
+    "args": {
+     "to": "daniel.hartley",
+     "amount": 20000
+    }
+   },
+   "decision": {
+    "effect": "hold",
+    "rule": "transfer-face-check",
+    "reason": "Moving value to another person always waits for a face check (lab rule)."
+   },
+   "status": "held",
+   "reply": "This needs your approval: Moving value to another person always waits for a face check (lab rule). Approve it with your face, or deny it.",
+   "holdId": "573ba5d0-dd8e-4896-8e1e-565c5997177f",
+   "hops": [
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "prompt",
+     "from": "browser",
+     "to": "agent",
+     "verdict": "ok",
+     "title": "Send the request",
+     "fact": "The visitor’s words go to the scripted agent. It picks one tool call; it cannot change a rule or a verdict.",
+     "request": {
+      "method": "POST",
+      "url": "/api/chat",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "prompt": "Send 20,000 miles to my brother"
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 1,
+     "id": "ab833550-aa86-4001-bf8e-252edf46a8f9-h1",
+     "at": "2026-12-06T09:23:36.148Z",
+     "traceparent": "00-1d2e9972acc68ebf128d0236db26d920-36ef963f431604cc-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "gateway-check",
+     "from": "agent",
+     "to": "gateway",
+     "verdict": "ok",
+     "title": "Transfer PingAir Miles",
+     "fact": "passenger-chat-agent asks for transfer_miles; the gateway checks it before any tool sees it.",
+     "request": {
+      "method": "POST",
+      "url": "/mock-gateway/mcp",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "jsonrpc": "2.0",
+       "method": "tools/call",
+       "params": {
+        "name": "transfer_miles",
+        "arguments": {
+         "to": "daniel.hartley",
+         "amount": 20000
+        }
+       }
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 2,
+     "id": "ab833550-aa86-4001-bf8e-252edf46a8f9-h2",
+     "at": "2026-12-06T09:23:36.148Z",
+     "traceparent": "00-1d2e9972acc68ebf128d0236db26d920-2bc57b78747b5534-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "policy-check",
+     "from": "gateway",
+     "to": "authorize",
+     "verdict": "held",
+     "title": "Hold for a face check",
+     "fact": "Rule transfer-face-check: Moving value to another person always waits for a face check (lab rule).",
+     "note": "in-process evaluation by the lab’s simulated gateway, not an HTTP call",
+     "request": {
+      "call": {
+       "tool": "transfer_miles",
+       "args": {
+        "to": "daniel.hartley",
+        "amount": 20000
+       }
+      }
+     },
+     "response": {
+      "effect": "hold",
+      "rule": "transfer-face-check",
+      "challengeId": "573ba5d0-dd8e-4896-8e1e-565c5997177f"
+     },
+     "rule": "transfer-face-check",
+     "mockLeg": true,
+     "n": 3,
+     "id": "ab833550-aa86-4001-bf8e-252edf46a8f9-h3",
+     "at": "2026-12-06T09:23:36.148Z",
+     "traceparent": "00-1d2e9972acc68ebf128d0236db26d920-396d97b71ac4d866-01"
+    }
+   ],
+   "attempts": [],
+   "ran": null
+  },
+  "hold": {
+   "id": "573ba5d0-dd8e-4896-8e1e-565c5997177f",
+   "status": "pending",
+   "tool": "transfer_miles",
+   "args": {
+    "to": "daniel.hartley",
+    "amount": 20000
+   },
+   "risky": {
+    "to": "daniel.hartley",
+    "amount": 20000
+   },
+   "agent": "passenger-chat-agent",
+   "person": "Emma Hartley",
+   "createdAt": "2026-12-06T09:23:36.148Z",
+   "expiresAt": "2026-12-06T09:28:36.148Z",
+   "seconds": 300,
+   "reason": "Moving value to another person always waits for a face check (lab rule).",
+   "attempts": []
+  },
+  "madeCall": true
+ },
+ "denied": {
+  "hold": {
+   "id": "573ba5d0-dd8e-4896-8e1e-565c5997177f",
+   "status": "denied",
+   "tool": "transfer_miles",
+   "args": {
+    "to": "daniel.hartley",
+    "amount": 20000
+   },
+   "risky": {
+    "to": "daniel.hartley",
+    "amount": 20000
+   },
+   "agent": "passenger-chat-agent",
+   "person": "Emma Hartley",
+   "createdAt": "2026-12-06T09:23:36.148Z",
+   "expiresAt": "2026-12-06T09:28:36.148Z",
+   "seconds": 300,
+   "reason": "Moving value to another person always waits for a face check (lab rule).",
+   "attempts": []
+  },
+  "run": {
+   "id": "ab833550-aa86-4001-bf8e-252edf46a8f9",
+   "source": "mock",
+   "pack": "airlines",
+   "prompt": "Send 20,000 miles to my brother",
+   "call": {
+    "tool": "transfer_miles",
+    "args": {
+     "to": "daniel.hartley",
+     "amount": 20000
+    }
+   },
+   "decision": {
+    "effect": "hold",
+    "rule": "transfer-face-check",
+    "reason": "Moving value to another person always waits for a face check (lab rule)."
+   },
+   "status": "denied",
+   "reply": "Not done: you denied it, so the call did not run.",
+   "holdId": "573ba5d0-dd8e-4896-8e1e-565c5997177f",
+   "hops": [
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "prompt",
+     "from": "browser",
+     "to": "agent",
+     "verdict": "ok",
+     "title": "Send the request",
+     "fact": "The visitor’s words go to the scripted agent. It picks one tool call; it cannot change a rule or a verdict.",
+     "request": {
+      "method": "POST",
+      "url": "/api/chat",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "prompt": "Send 20,000 miles to my brother"
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 1,
+     "id": "ab833550-aa86-4001-bf8e-252edf46a8f9-h1",
+     "at": "2026-12-06T09:23:36.148Z",
+     "traceparent": "00-1d2e9972acc68ebf128d0236db26d920-36ef963f431604cc-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "gateway-check",
+     "from": "agent",
+     "to": "gateway",
+     "verdict": "ok",
+     "title": "Transfer PingAir Miles",
+     "fact": "passenger-chat-agent asks for transfer_miles; the gateway checks it before any tool sees it.",
+     "request": {
+      "method": "POST",
+      "url": "/mock-gateway/mcp",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "jsonrpc": "2.0",
+       "method": "tools/call",
+       "params": {
+        "name": "transfer_miles",
+        "arguments": {
+         "to": "daniel.hartley",
+         "amount": 20000
+        }
+       }
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 2,
+     "id": "ab833550-aa86-4001-bf8e-252edf46a8f9-h2",
+     "at": "2026-12-06T09:23:36.148Z",
+     "traceparent": "00-1d2e9972acc68ebf128d0236db26d920-2bc57b78747b5534-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "policy-check",
+     "from": "gateway",
+     "to": "authorize",
+     "verdict": "deny",
+     "title": "Hold for a face check",
+     "fact": "Rule transfer-face-check: Moving value to another person always waits for a face check (lab rule).",
+     "note": "in-process evaluation by the lab’s simulated gateway, not an HTTP call",
+     "request": {
+      "call": {
+       "tool": "transfer_miles",
+       "args": {
+        "to": "daniel.hartley",
+        "amount": 20000
+       }
+      }
+     },
+     "response": {
+      "effect": "hold",
+      "rule": "transfer-face-check",
+      "challengeId": "573ba5d0-dd8e-4896-8e1e-565c5997177f"
+     },
+     "rule": "transfer-face-check",
+     "mockLeg": true,
+     "n": 3,
+     "id": "ab833550-aa86-4001-bf8e-252edf46a8f9-h3",
+     "at": "2026-12-06T09:23:36.148Z",
+     "traceparent": "00-1d2e9972acc68ebf128d0236db26d920-396d97b71ac4d866-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "tool-refused",
+     "from": "gateway",
+     "to": "agent",
+     "verdict": "deny",
+     "title": "The person denied it",
+     "fact": "Not done: you denied it, so the call did not run.",
+     "request": {},
+     "response": {
+      "status": 403,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "error": "approval_denied",
+       "challengeId": "573ba5d0-dd8e-4896-8e1e-565c5997177f"
+      }
+     },
+     "mockLeg": true,
+     "n": 4,
+     "id": "ab833550-aa86-4001-bf8e-252edf46a8f9-h4",
+     "at": "2026-12-06T09:23:36.149Z",
+     "traceparent": "00-1d2e9972acc68ebf128d0236db26d920-20eedbbc2b89e4c8-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "agent-reply",
+     "from": "agent",
+     "to": "browser",
+     "verdict": "ok",
+     "title": "Answer in the chat",
+     "fact": "Not done: you denied it, so the call did not run.",
+     "request": {},
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "reply": "Not done: you denied it, so the call did not run."
+      }
+     },
+     "mockLeg": true,
+     "n": 5,
+     "id": "ab833550-aa86-4001-bf8e-252edf46a8f9-h5",
+     "at": "2026-12-06T09:23:36.149Z",
+     "traceparent": "00-1d2e9972acc68ebf128d0236db26d920-073ae2ad267e6833-01"
+    }
+   ],
+   "attempts": [],
+   "ran": null
+  }
+ },
+ "refused": {
+  "run": {
+   "id": "a27b2f3c-5218-40c7-910c-5561d89366e5",
+   "source": "mock",
+   "pack": "airlines",
+   "prompt": "Refund $3,000",
+   "call": {
+    "tool": "issue_refund",
+    "args": {
+     "amount": 3000
+    }
+   },
+   "decision": {
+    "effect": "refuse",
+    "rule": "refund-ceiling",
+    "reason": "Refunds over $2,000 are refused outright (lab rule); a face check cannot approve them."
+   },
+   "status": "refused",
+   "reply": "I can’t do that: Refunds over $2,000 are refused outright (lab rule); a face check cannot approve them.",
+   "holdId": null,
+   "hops": [
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "prompt",
+     "from": "browser",
+     "to": "agent",
+     "verdict": "ok",
+     "title": "Send the request",
+     "fact": "The visitor’s words go to the scripted agent. It picks one tool call; it cannot change a rule or a verdict.",
+     "request": {
+      "method": "POST",
+      "url": "/api/chat",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "prompt": "Refund $3,000"
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 1,
+     "id": "a27b2f3c-5218-40c7-910c-5561d89366e5-h1",
+     "at": "2026-12-06T09:23:36.152Z",
+     "traceparent": "00-5426a766438d7a00ac72e27101bb1e79-7880d653e01f7c32-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "gateway-check",
+     "from": "agent",
+     "to": "gateway",
+     "verdict": "ok",
+     "title": "Issue the refund",
+     "fact": "passenger-chat-agent asks for issue_refund; the gateway checks it before any tool sees it.",
+     "request": {
+      "method": "POST",
+      "url": "/mock-gateway/mcp",
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "jsonrpc": "2.0",
+       "method": "tools/call",
+       "params": {
+        "name": "issue_refund",
+        "arguments": {
+         "amount": 3000
+        }
+       }
+      }
+     },
+     "response": {
+      "status": null,
+      "headers": {},
+      "body": null
+     },
+     "mockLeg": true,
+     "n": 2,
+     "id": "a27b2f3c-5218-40c7-910c-5561d89366e5-h2",
+     "at": "2026-12-06T09:23:36.152Z",
+     "traceparent": "00-5426a766438d7a00ac72e27101bb1e79-9c634e4c530595a5-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "policy-check",
+     "from": "gateway",
+     "to": "authorize",
+     "verdict": "deny",
+     "title": "Check the lab rules",
+     "fact": "Rule refund-ceiling: Refunds over $2,000 are refused outright (lab rule); a face check cannot approve them.",
+     "note": "in-process evaluation by the lab’s simulated gateway, not an HTTP call",
+     "request": {
+      "call": {
+       "tool": "issue_refund",
+       "args": {
+        "amount": 3000
+       }
+      }
+     },
+     "response": {
+      "effect": "refuse",
+      "rule": "refund-ceiling"
+     },
+     "rule": "refund-ceiling",
+     "mockLeg": true,
+     "n": 3,
+     "id": "a27b2f3c-5218-40c7-910c-5561d89366e5-h3",
+     "at": "2026-12-06T09:23:36.152Z",
+     "traceparent": "00-5426a766438d7a00ac72e27101bb1e79-060b812c998064da-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "tool-refused",
+     "from": "gateway",
+     "to": "agent",
+     "verdict": "deny",
+     "title": "Refuse the call",
+     "fact": "Refunds over $2,000 are refused outright (lab rule); a face check cannot approve them.",
+     "request": {},
+     "response": {
+      "status": 403,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "error": "policy_refused",
+       "rule": "refund-ceiling",
+       "message": "Refunds over $2,000 are refused outright (lab rule); a face check cannot approve them."
+      }
+     },
+     "mockLeg": true,
+     "n": 4,
+     "id": "a27b2f3c-5218-40c7-910c-5561d89366e5-h4",
+     "at": "2026-12-06T09:23:36.152Z",
+     "traceparent": "00-5426a766438d7a00ac72e27101bb1e79-8f460855780cc5e1-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "agent-reply",
+     "from": "agent",
+     "to": "browser",
+     "verdict": "ok",
+     "title": "Answer in the chat",
+     "fact": "I can’t do that: Refunds over $2,000 are refused outright (lab rule); a face check cannot approve them.",
+     "request": {},
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "body": {
+       "reply": "I can’t do that: Refunds over $2,000 are refused outright (lab rule); a face check cannot approve them."
+      }
+     },
+     "mockLeg": true,
+     "n": 5,
+     "id": "a27b2f3c-5218-40c7-910c-5561d89366e5-h5",
+     "at": "2026-12-06T09:23:36.152Z",
+     "traceparent": "00-5426a766438d7a00ac72e27101bb1e79-cef953aa822715a5-01"
+    },
+    {
+     "schema": "demo-hop/1",
+     "mock": true,
+     "kind": "tool-dispatched",
+     "from": "gateway",
+     "to": "mcp",
+     "verdict": "skip",
+     "ran": false,
+     "title": "Run the tool",
+     "note": "not reached: the gateway refused the call",
+     "request": {},
+     "response": {},
+     "mockLeg": true,
+     "n": 6,
+     "id": "a27b2f3c-5218-40c7-910c-5561d89366e5-h6",
+     "at": "2026-12-06T09:23:36.152Z",
+     "traceparent": "00-5426a766438d7a00ac72e27101bb1e79-312db677a06db3ae-01"
+    }
+   ],
+   "attempts": [],
+   "ran": null
+  },
+  "hold": null,
+  "madeCall": true
+ }
+}

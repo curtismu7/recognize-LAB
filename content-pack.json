@@ -1,0 +1,147 @@
+{
+  "schema": "demo-content-pack/1",
+  "id": "recognize-lab",
+  "title": "Face approval for agent actions",
+  "version": "0.1.0",
+  "demo": {
+    "id": "recognize-lab",
+    "name": "Face approval for agent actions",
+    "catalog": "D156",
+    "baseUrl": "https://local.ping-devops.com:8443/recognize",
+    "doctor": "/api/health",
+    "tags": [
+      "pingone",
+      "ai-agent-security",
+      "agent-identity",
+      "human-in-the-loop",
+      "jwt",
+      "jwks",
+      "simulated"
+    ]
+  },
+  "glossary": [
+    {
+      "id": "held-call",
+      "term": "Held call",
+      "definition": "A tool call the lab's rules do not run straight away: a refund over $200, any miles transfer or any contact email change. It waits for a face approval, a Deny or five minutes, whichever comes first. The rules are the lab's, not product defaults."
+    },
+    {
+      "id": "face-approval",
+      "term": "Face approval",
+      "definition": "A PingOne Recognize face check whose signed result (a JWT) carries the transaction the lab issued for one held call. In Mock two buttons stand in for the camera and a lab-made key signs, labelled mock-issued."
+    },
+    {
+      "id": "transaction-data",
+      "term": "Signed transaction (td)",
+      "definition": "The exact text the lab's server builds from the held call when a face check starts: version, purpose, hold id, tool, the risky arguments, the signed-in person, the agent, a time and a one-use nonce. Never built from the browser."
+    },
+    {
+      "id": "binding-check",
+      "term": "The approval check",
+      "definition": "What the lab's server checks before a held call runs: token form, algorithm, key, signature, expiry, the person, the transaction, the nonce, the call details and freshness. The lab's server stands in for the gateway; the Privilege gateway does not run this check today."
+    },
+    {
+      "id": "misuse",
+      "term": "Misuse attempt",
+      "definition": "A Mock button that presents an approval the check must refuse: a changed amount, another agent, another person's face, a replayed or expired approval, or a tampered signature. The call stays held and nothing runs."
+    },
+    {
+      "id": "pingair-fiction",
+      "term": "Fictional PingAir scenario",
+      "definition": "PingAir Airlines, Emma Hartley, her flights, refunds and miles are lab fiction, as are the finance, health and retail packs. The agent is scripted, not an LLM, and its tools are simulated in Mock and in Real."
+    }
+  ],
+  "sources": [
+    {
+      "id": "lab-spec",
+      "title": "recognize-LAB specification and owner decisions",
+      "url": "https://example.invalid/recognize/spec",
+      "kind": "lab-specification",
+      "use": "Defines the held-call rules, the signed transaction, the check order, the misuse cases, what Real covers (PingOne pi.flow sign-in and the Recognize face check) and what stays simulated.",
+      "status": "read",
+      "checked": "2026-12-06"
+    }
+  ],
+  "cards": [
+    {
+      "id": "read-no-approval",
+      "label": "A read runs straight away",
+      "description": "Sign in as the simulated Emma Hartley and ask for the itinerary. Reads need no approval under the lab's rules; select any step to see its request and response.",
+      "group": "try-it",
+      "action": { "type": "route", "href": "/#agent" },
+      "terms": ["pingair-fiction"],
+      "story": "S01"
+    },
+    {
+      "id": "hold-and-approve",
+      "label": "Approve a held refund with your face",
+      "description": "Ask for a $480 refund. The call is held; a simulated face match signs the transaction for that hold, the lab's server checks it, and the refund runs once.",
+      "group": "try-it",
+      "action": { "type": "route", "href": "/#agent" },
+      "terms": ["held-call", "face-approval", "transaction-data"],
+      "story": "S02"
+    },
+    {
+      "id": "try-misuse",
+      "label": "Try to change the approved call",
+      "description": "On a held call, open the misuse panel and present the approval with a different amount, agent, person or time. Each is refused on a named check and the call stays held.",
+      "group": "try-it",
+      "action": { "type": "route", "href": "/#agent" },
+      "terms": ["misuse", "binding-check"],
+      "story": "S03"
+    },
+    {
+      "id": "check-order",
+      "label": "What the check looks at, in order",
+      "description": "How it works lists the ten checks, the lab's rules, a sample signed transaction and the key set in use (mock-issued in Mock; the Recognize key set in Real).",
+      "group": "concept",
+      "action": { "type": "route", "href": "/#how" },
+      "terms": ["binding-check", "transaction-data"],
+      "story": "S04"
+    },
+    {
+      "id": "real-boundary",
+      "label": "What Real changes",
+      "description": "Owner-run Real uses a PingOne pi.flow sign-in and a live Recognize face check; the lab's server verifies the signed result against the Recognize key set. The agent, the rules and the tools stay simulated.",
+      "group": "reference",
+      "action": { "type": "route", "href": "/#how" },
+      "terms": ["face-approval", "binding-check"],
+      "story": "S05"
+    }
+  ],
+  "diagrams": [
+    {
+      "id": "recognize-face-approval-flow",
+      "label": "Face approval of a held agent call",
+      "href": "/#agent",
+      "mode": "simulated"
+    }
+  ],
+  "stories": [
+    {
+      "id": "S01",
+      "title": "A read goes straight through",
+      "say": "PingAir and Emma are fictional and the agent is scripted. Reads need no approval under the lab's rules."
+    },
+    {
+      "id": "S02",
+      "title": "The agent waits for your face",
+      "say": "A refund over $200 is held. The face check signs the transaction the lab issued for this hold, and the lab's server checks it before the refund runs once."
+    },
+    {
+      "id": "S03",
+      "title": "A valid signature for the wrong call is refused",
+      "say": "The approval was signed for $480. Presented with $1,480 it fails the call-details check, even though the signature is valid."
+    },
+    {
+      "id": "S04",
+      "title": "Ten checks, one call, one person, one use",
+      "say": "A face match proves someone was at the camera. The check makes it an approval of one call, for one person and one agent, once, within five minutes."
+    },
+    {
+      "id": "S05",
+      "title": "Real is the face check, not the agent",
+      "say": "In Real the sign-in and the face check are PingOne. The agent, the rules and the tools stay simulated, and the lab's server stands in for the gateway."
+    }
+  ]
+}

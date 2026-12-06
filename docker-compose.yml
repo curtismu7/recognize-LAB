@@ -1,0 +1,36 @@
+name: recognize-lab
+
+services:
+  recognize-lab:
+    build: .
+    image: recognize-lab:latest
+    container_name: recognize-lab
+    # Loopback only (rulebook): nothing outside this machine reaches the lab.
+    ports:
+      - "127.0.0.1:${HOST_PORT:-7852}:7852"
+    # Mock needs no settings. The owner's Real settings live only in this lab's own .env, beside this file
+    # (never ~/Development/.env, never ~/Documents). No .env here means Mock, and the header says Mock.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PORT=7852
+      # The host port the publish above uses, so direct loopback (http://127.0.0.1:<HOST_PORT>/) passes the Host check.
+      - PUBLISHED_PORT=${HOST_PORT:-7852}
+      - BIND_ALL=1
+      # Rule 11: the owner's opt-in to the Mock persona sign-in; RECOGNIZE_PUBLISH=loopback tells the guard the publish
+      # above is loopback-only, so the container's wide bind is allowed (test/compose.test.js pins both).
+      - ALLOW_MOCK_SIGNIN=1
+      - RECOGNIZE_PUBLISH=loopback
+      # Bare host names: the server allows each on :8443 (the lab-proxy) and :7852.
+      - LAB_ALLOWED_HOSTS=recognize-lab,recognize-lab.local.ping-devops.com,recognize.local.ping-devops.com,local.ping-devops.com
+      # The header's Shelf link (shared shelf-link-server).
+      - SHELF_URL=${SHELF_URL:-https://local.ping-devops.com:8443/demo-shelf}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

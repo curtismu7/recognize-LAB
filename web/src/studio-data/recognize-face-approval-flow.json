@@ -1,0 +1,162 @@
+{
+  "schema": "diagram-studio/1",
+  "id": "recognize-face-approval-flow",
+  "title": "A face approval bound to one held call",
+  "lede": "A scripted agent asks for a risky call. The lab holds it, issues a transaction for that call, and a PingOne Recognize face check signs it. The lab’s server checks the signed result against the held call before the tool runs, once. In Mock every part is simulated; in Real the sign-in and the face check are PingOne.",
+  "groups": {
+    "person": {
+      "label": "Signed-in person",
+      "color": "blue"
+    },
+    "agent": {
+      "label": "Scripted agent (not an LLM)",
+      "color": "amber"
+    },
+    "lab": {
+      "label": "This lab’s server (stands in for the gateway)",
+      "color": "dark"
+    },
+    "recognize": {
+      "label": "PingOne Recognize",
+      "color": "red"
+    },
+    "tool": {
+      "label": "Mock tool",
+      "color": "green"
+    }
+  },
+  "nodes": [
+    {
+      "id": "person",
+      "group": "person",
+      "label": "Person",
+      "sub": [
+        "Signs in first (PingOne pi.flow in Real)",
+        "Approves with their face"
+      ],
+      "x": 0,
+      "y": 180
+    },
+    {
+      "id": "agent",
+      "group": "agent",
+      "label": "Scripted agent",
+      "sub": [
+        "Plans known prompts; never calls an LLM",
+        "Asks for a refund, transfer or email change"
+      ],
+      "x": 380,
+      "y": 0
+    },
+    {
+      "id": "lab",
+      "group": "lab",
+      "label": "Lab gateway check",
+      "sub": [
+        "Holds risky calls under the lab’s rules",
+        "Issues the transaction; checks the signed result"
+      ],
+      "x": 760,
+      "y": 180
+    },
+    {
+      "id": "recognize",
+      "group": "recognize",
+      "label": "Face check",
+      "sub": [
+        "Signs the transaction it was given",
+        "Mock: two buttons and a mock-issued key"
+      ],
+      "x": 380,
+      "y": 360
+    },
+    {
+      "id": "tool",
+      "group": "tool",
+      "label": "Mock tool",
+      "sub": [
+        "Runs only after the check passes",
+        "Runs once per approval"
+      ],
+      "x": 1140,
+      "y": 180
+    }
+  ],
+  "edges": [
+    {
+      "source": "person",
+      "target": "agent",
+      "label": "1 ask for a $480 refund"
+    },
+    {
+      "source": "agent",
+      "target": "lab",
+      "label": "2 tools/call: issue_refund"
+    },
+    {
+      "source": "lab",
+      "target": "person",
+      "label": "3 held: needs a face approval",
+      "dashed": true
+    },
+    {
+      "source": "lab",
+      "target": "recognize",
+      "label": "4 transaction for this hold: call, person, agent, nonce"
+    },
+    {
+      "source": "person",
+      "target": "recognize",
+      "label": "5 face check"
+    },
+    {
+      "source": "recognize",
+      "target": "lab",
+      "label": "6 signed result (JWT)"
+    },
+    {
+      "source": "lab",
+      "target": "tool",
+      "label": "7 check passed: run the call once"
+    }
+  ],
+  "steps": [
+    {
+      "title": "The agent asks for a risky call",
+      "what": "The signed-in person asks for a $480 refund. The scripted agent sends issue_refund to the lab’s gateway check. No LLM is called.",
+      "edges": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "The call is held",
+      "what": "The lab’s rules hold refunds over $200, every miles transfer and every contact email change. Nothing runs until the person approves, denies or five minutes pass.",
+      "edges": [
+        2
+      ]
+    },
+    {
+      "title": "The lab issues a transaction for this hold",
+      "what": "The server builds the exact text to sign from the held call: tool, the risky details, the person, the agent, a time and a one-use nonce. The browser never supplies it.",
+      "edges": [
+        3
+      ]
+    },
+    {
+      "title": "The face check signs it",
+      "what": "PingOne Recognize checks the face and signs the transaction it was given. In Mock two buttons stand in for the camera and a key the lab makes signs it, labelled mock-issued.",
+      "edges": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "The check, then one run",
+      "what": "The server checks the signature, the key, the person, the transaction, the nonce, the call details and the time. Only then does the tool run, once. A changed amount, another agent, another face or a replay is refused and the call stays held.",
+      "edges": [
+        6
+      ]
+    }
+  ]
+}

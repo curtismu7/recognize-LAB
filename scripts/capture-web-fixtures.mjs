@@ -1,0 +1,21 @@
+// Records real server answers for the web tests (Mock, fixed workspace). Run from the lab root.
+import { writeFileSync } from 'node:fs';
+const { createApp } = await import(`${process.cwd()}/server/src/app.js`);
+const server = createApp({ env: { ALLOW_MOCK_SIGNIN: '1' }, log: () => {} }).listen(0, '127.0.0.1');
+await new Promise((r) => server.once('listening', r));
+const base = `http://127.0.0.1:${server.address().port}`;
+const call = async (path, body) => { const r = await fetch(base + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'content-type': 'application/json', 'x-workspace-id': 'fx' }, body: body === undefined ? undefined : JSON.stringify(body) }); return r.json(); };
+const out = {};
+out.info = await call('/api/info');
+out.signin = await call('/api/signin', {});
+out.read = await call('/api/chat', { prompt: "What's on my itinerary?" });
+out.held = await call('/api/chat', { prompt: 'Refund my cancelled flight, $480' });
+out.misuse = await call(`/api/holds/${out.held.hold.id}/misuse`, { kind: 'changed_call' });
+out.nomatch = await call(`/api/holds/${out.held.hold.id}/face`, { match: false });
+out.approved = await call(`/api/holds/${out.held.hold.id}/face`, { match: true });
+out.held2 = await call('/api/chat', { prompt: 'Send 20,000 miles to my brother' });
+out.denied = await call(`/api/holds/${out.held2.hold.id}/deny`, {});
+out.refused = await call('/api/chat', { prompt: 'Refund $3,000' });
+writeFileSync("web/test/fixtures/mock-run.json", `${JSON.stringify(out, null, 1).replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "mock.jwt.not-kept-in-fixtures")}\n`);
+console.log(Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.run?.status ?? v.approved ?? Object.keys(v).slice(0, 3).join(',')])));
+server.close(); process.exit(0);

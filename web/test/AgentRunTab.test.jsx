@@ -1,0 +1,186 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import AgentRunTab, { outcomeOf, tracesOf } from '../src/AgentRunTab.jsx';
+// Answers recorded from the real server in Mock (scripts/capture-web-fixtures.mjs); JWTs are replaced by a placeholder.
+import FX from './fixtures/mock-run.json';
+
+const CHIPS = FX.info.chips;
+const MISUSES = FX.info.misuses;
+const reply = (data, status = 200) => Promise.resolve({ ok: status < 400, status, json: async () => data });
+
+// A fetch that answers like the server, from the recorded fixtures; overrides win.
+function server(overrides = {}) {
+  const calls = [];
+  const spy = vi.spyOn(globalThis, 'fetch').mockImplementation((path, options = {}) => {
+    const body = options.body ? JSON.parse(options.body) : undefined;
+    calls.push({ path, body });
+    for (const [match, answer] of Object.entries(overrides)) if (path.includes(match)) return typeof answer === 'function' ? answer(path, body) : reply(answer);
+    if (path.startsWith('/api/run-observability')) return reply({ record: null, message: 'No matching run in this workspace yet.' });
+    if (path === '/api/session') return reply({ runs: [], hold: null, canReuse: false });
+    if (path === '/api/chat') {
+      if (/itinerary/.test(body.prompt)) return reply(FX.read);
+      if (/miles/.test(body.prompt)) return reply(FX.held2);
+      if (/3,000/.test(body.prompt)) return reply(FX.refused);
+      return reply(FX.held);
+    }
+    if (path.endsWith('/misuse')) return reply(FX.misuse);
+    if (path.endsWith('/face')) return reply(body.match ? FX.approved : FX.nomatch);
+    if (path.endsWith('/deny')) return reply(FX.denied);
+    return reply({});
+  });
+  return { spy, calls };
+}
+const renderTab = (props = {}) => render(<AgentRunTab pack="airlines" source="mock" chips={CHIPS} misuses={MISUSES} signedIn resetKey={0} {...props} />);
+const pick = (text) => fireEvent.click(screen.getAllByRole('button', { name: text })[0]);
+const beat = () => screen.findByTestId('beat', {}, { timeout: 8000 });
+afterEach(() => { vi.restoreAllMocks(); });
+
+describe('agent chat with face approval (Mock)', () => {
+  it('runs a read with no approval and draws the standard cast', async () => {
+    const { calls } = server();
+    renderTab();
+    expect(screen.getByText(/What would you like to do/)).toBeInTheDocument();
+    pick("What's on my itinerary?");
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/chat' && c.body.prompt === "What's on my itinerary?")).toBe(true));
+    await waitFor(() => expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveTextContent(/^Done: your itinerary/), { timeout: 8000 });
+    const svg = await screen.findByTestId('sequence-svg');
+    for (const actor of ['browser', 'agent', 'gateway', 'mcp']) expect(svg.querySelector(`[data-actor="${actor}"]`), actor).not.toBeNull();
+    expect(screen.queryByTestId('beat')).toBeNull();
+  });
+
+  it('holds a $480 refund on a Beat with the simulated face buttons, the call details and the misuse panel', async () => {
+    server();
+    renderTab();
+    pick('Refund my cancelled flight, $480');
+    const card = await beat();
+    expect(within(card).getByTestId('beat-face-match')).toHaveTextContent('Face matches (simulated)');
+    expect(within(card).getByTestId('beat-face-nomatch')).toBeInTheDocument();
+    expect(within(card).getByTestId('beat-deny')).toBeInTheDocument();
+    expect(within(card).getByTestId('hold-details')).toHaveTextContent('issue_refund');
+    expect(within(card).getByTestId('hold-details')).toHaveTextContent('480');
+    expect(within(card).getByTestId('hold-details')).toHaveTextContent('passenger-chat-agent');
+    for (const kind of Object.keys(MISUSES)) expect(within(card).getByTestId(`misuse-${kind}`)).toBeInTheDocument();
+    expect(within(card).getByTestId('misuse-reuse')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByTestId('face-dialog')).toBeNull();
+  });
+
+  it('a misuse is refused on its field and the call stays held', async () => {
+    const { calls } = server();
+    renderTab();
+    pick('Refund my cancelled flight, $480');
+    const card = await beat();
+    fireEvent.click(within(card).getByTestId('misuse-changed_call'));
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/misuse') && c.body.kind === 'changed_call')).toBe(true));
+    expect(await screen.findByTestId('misuse-results')).toHaveTextContent('Refused: fields');
+    expect(screen.getByTestId('beat')).toBeInTheDocument();
+  });
+
+  it('no match says nothing was signed; a match runs the call once and closes the card', async () => {
+    const { calls } = server();
+    renderTab();
+    pick('Refund my cancelled flight, $480');
+    const card = await beat();
+    fireEvent.click(within(card).getByTestId('beat-face-nomatch'));
+    expect(await screen.findByTestId('beat-message')).toHaveTextContent('did not match, so nothing was signed');
+    fireEvent.click(within(screen.getByTestId('beat')).getByTestId('beat-face-match'));
+    await waitFor(() => expect(screen.queryByTestId('beat')).toBeNull(), { timeout: 8000 });
+    expect(calls.filter((c) => c.path.endsWith('/face') && c.body.match === true)).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveTextContent(/You approved it with your face/), { timeout: 8000 });
+    await waitFor(() => expect(screen.getByTestId('evidence-column')).toHaveTextContent('You approved it with a face check, so it ran.'), { timeout: 8000 });
+  });
+
+  it('Deny ends the hold and the agent says the call did not run', async () => {
+    server();
+    renderTab();
+    pick('Send 20,000 miles to my brother');
+    fireEvent.click(within(await beat()).getByTestId('beat-deny'));
+    await waitFor(() => expect(screen.queryByTestId('beat')).toBeNull(), { timeout: 8000 });
+    await waitFor(() => expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveTextContent(/you denied it/), { timeout: 8000 });
+  });
+
+  it('a superseded or busy answer shows the server’s words and keeps the card honest', async () => {
+    server({ '/face': () => reply({ error: 'superseded', message: 'The held call changed while the approval was checked (denied, lapsed, reset or a new chat). Nothing ran.' }, 409) });
+    renderTab();
+    pick('Refund my cancelled flight, $480');
+    fireEvent.click(within(await beat()).getByTestId('beat-face-match'));
+    expect(await screen.findByTestId('beat-message')).toHaveTextContent('Nothing ran.');
+  });
+
+  it('signed out: the card says to sign in first', async () => {
+    server();
+    renderTab({ signedIn: false });
+    pick('Refund my cancelled flight, $480');
+    expect(await beat()).toHaveTextContent('Sign in first');
+  });
+});
+
+describe('review fixes (step 2)', () => {
+  it('a reload with a hold pending shows the held call again, so it can still be answered', async () => {
+    const { calls } = server({ '/api/session': { runs: [FX.held.run], hold: FX.held.hold, canReuse: false } });
+    renderTab();
+    const card = await beat();
+    expect(within(card).getByTestId('hold-details')).toHaveTextContent('480');
+    fireEvent.click(within(card).getByTestId('beat-deny'));
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/deny'))).toBe(true));
+  });
+
+  it('a send while signed out asks to sign in and never signs in for the person', async () => {
+    const onSignIn = vi.fn();
+    server({ '/api/chat': { question: 'Please sign in first (Sign in, at the top). The face approval is tied to the person who is signed in.', madeCall: false, signinNeeded: true } });
+    renderTab({ signedIn: false, onSignIn });
+    pick('Refund my cancelled flight, $480');
+    await waitFor(() => expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveTextContent('Please sign in first'));
+    expect(onSignIn).not.toHaveBeenCalled();
+    expect(screen.getByTestId('agent-status')).toHaveTextContent('Ready');
+  });
+
+  it('a refused answer (4xx) is never shown as Done', async () => {
+    server({ '/api/chat': () => reply({ error: 'hold_pending', message: 'Respond to the approval request first.' }, 409) });
+    renderTab();
+    pick("What's on my itinerary?");
+    await waitFor(() => expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveTextContent('Respond to the approval request first.'));
+    expect(screen.getByTestId('agent-status')).toHaveTextContent('Refused');
+    expect(screen.getByTestId('agent-status')).not.toHaveTextContent('Done');
+  });
+
+  it('a misuse the lab rejects says why on the card', async () => {
+    server({ '/misuse': () => reply({ error: 'bad_misuse', message: 'kind must be one of the listed misuses.' }, 400) });
+    renderTab();
+    pick('Refund my cancelled flight, $480');
+    fireEvent.click(within(await beat()).getByTestId('misuse-changed_call'));
+    expect(await screen.findByTestId('beat-message')).toHaveTextContent('kind must be one of');
+  });
+});
+
+describe('Real', () => {
+  it('offers one Approve with your face button, no misuse panel, and opens the scanner frame for this hold', async () => {
+    server();
+    renderTab({ source: 'real' });
+    pick('Refund my cancelled flight, $480');
+    const card = await beat();
+    expect(within(card).queryByTestId('beat-face-match')).toBeNull();
+    expect(within(card).queryByTestId('misuse')).toBeNull();
+    fireEvent.click(within(card).getByTestId('beat-face'));
+    const frame = await screen.findByTestId('face-frame');
+    expect(frame.getAttribute('src')).toBe(`face-approve.html?hold=${encodeURIComponent(FX.held.hold.id)}`);
+    expect(frame).toHaveAttribute('allow', 'camera');
+  });
+});
+
+describe('verdicts and traces come from the run, not the reply text', () => {
+  it('maps statuses to outcomes', () => {
+    expect(['read', 'held', 'approved', 'denied', 'refused'].map((k) => outcomeOf((FX[k].run ?? FX[k].run)))).toEqual(['PERMIT', 'HOLD', 'PERMIT', 'DENY', 'DENY']);
+    expect(outcomeOf(null)).toBeNull();
+  });
+  it('lists the policy decision, then every approval presented, with each check step', () => {
+    const traces = tracesOf(FX.approved.run);
+    expect(traces[0]).toMatchObject({ step: 1, status: 428 });
+    expect(traces[0].trace.decisions[0]).toMatchObject({ outcome: 'info', basis: 'checked' });
+    const misuse = traces.find((t) => t.title.startsWith('Misuse'));
+    expect(misuse.status).toBe(403);
+    expect(misuse.trace.decisions.find((d) => d.id === 'fields').outcome).toBe('fail');
+    const good = traces.at(-1);
+    expect(good.status).toBe(200);
+    expect(good.trace.decisions.every((d) => d.outcome === 'pass')).toBe(true);
+  });
+});
