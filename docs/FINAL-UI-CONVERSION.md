@@ -43,5 +43,5 @@ Sources: 1 and 2 are owner decisions (spec `docs/specs/2026-12-05-recognize-lab.
 - Two red fills can show when signed out (Sign in in the bar and Send once text is typed); they are different actions in the same view. Left as is.
 
 - The agent dock extends about 10 px past its column at some widths; this comes from the shared agent-run component.
-- Three vendored web tests fail locally (fullScreen Topology spacing, story rail and spotlight). They fail identically on the shared source and pass on GitHub CI in sibling labs.
+- The web tests run on jsdom 26, as the labs that vendor the same shared tests do; on jsdom 31 three vendored tests (fullScreen Topology spacing, story rail and spotlight) fail on style serialization.
 - Tests ran on this Mac, not the Air (unreachable on 2026-12-06).
