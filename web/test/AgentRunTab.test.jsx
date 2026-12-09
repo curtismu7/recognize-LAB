@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AgentRunTab, { outcomeOf, tracesOf } from '../src/AgentRunTab.jsx';
 // Answers recorded from the real server in Mock (scripts/capture-web-fixtures.mjs); JWTs are replaced by a placeholder.
@@ -31,9 +31,68 @@ function server(overrides = {}) {
   return { spy, calls };
 }
 const renderTab = (props = {}) => render(<AgentRunTab pack="airlines" source="mock" chips={CHIPS} misuses={MISUSES} signedIn resetKey={0} {...props} />);
-const pick = (text) => fireEvent.click(screen.getAllByRole('button', { name: text })[0]);
+const pick = (text) => fireEvent.change(screen.getByTestId('wtt-select'), { target: { value: `all-${CHIPS.indexOf(text)}` } });
 const beat = () => screen.findByTestId('beat', {}, { timeout: 8000 });
-afterEach(() => { vi.restoreAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+describe('one prompt chooser, fill and send, typed sends', () => {
+  it('has no Try one chips; a pick is visible in the box before exactly one send', async () => {
+    vi.useFakeTimers();
+    const { calls } = server();
+    renderTab();
+    expect(screen.queryByTestId('wtt')).toBeNull();
+    expect(screen.queryByText('Try one')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'All prompts' })).toBeInTheDocument();
+    const prompt = CHIPS[0];
+    pick(prompt);
+    expect(screen.getByTestId('composer-input')).toHaveValue(prompt);
+    expect(calls.filter((c) => c.path === '/api/chat')).toHaveLength(0);
+    await act(() => vi.advanceTimersByTimeAsync(599));
+    expect(calls.filter((c) => c.path === '/api/chat')).toHaveLength(0);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(calls.filter((c) => c.path === '/api/chat')).toHaveLength(1);
+    expect(calls.find((c) => c.path === '/api/chat').body.prompt).toBe(prompt);
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(calls.filter((c) => c.path === '/api/chat')).toHaveLength(1);
+  });
+
+  it.each(['change', 'clear'])('editing or clearing the picked prompt cancels the send (%s)', async (how) => {
+    vi.useFakeTimers();
+    const { calls } = server();
+    renderTab();
+    pick(CHIPS[0]);
+    fireEvent.change(screen.getByTestId('composer-input'), { target: { value: how === 'clear' ? '' : 'Show my itinerary instead' } });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(calls.filter((c) => c.path === '/api/chat')).toHaveLength(0);
+  });
+
+  it.each([{ key: 'Enter', name: 'Enter' }, { key: null, name: 'Send' }])('typed text goes only on $name and returns the read result', async ({ key, name }) => {
+    const { calls } = server();
+    renderTab();
+    fireEvent.change(screen.getByTestId('composer-input'), { target: { value: 'Show my itinerary' } });
+    expect(calls.filter((c) => c.path === '/api/chat')).toHaveLength(0);
+    if (key) {
+      const input = screen.getByTestId('composer-input');
+      fireEvent.keyDown(input, { key });
+      // jsdom has no implicit single-line form submission on Enter; the browser pass exercises the native key.
+      fireEvent.submit(input.closest('form'));
+    } else fireEvent.click(screen.getByTestId('composer-send'));
+    await waitFor(() => expect(calls.filter((c) => c.path === '/api/chat')).toHaveLength(1));
+    expect(calls.find((c) => c.path === '/api/chat').body.prompt).toBe('Show my itinerary');
+    await waitFor(() => expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveTextContent('Flight PGA 104'));
+    expect(screen.getAllByTestId('turn-answer-text').at(-1)).not.toHaveTextContent(/^I ran it/);
+  });
+
+  it('text with no use case returns the agent question, not an unrelated default action', async () => {
+    const { calls } = server();
+    server({ '/api/chat': { question: 'Which would you like?', madeCall: false } });
+    renderTab();
+    fireEvent.change(screen.getByTestId('composer-input'), { target: { value: 'Tell me a story' } });
+    fireEvent.click(screen.getByTestId('composer-send'));
+    await waitFor(() => expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveTextContent('Which would you like?'));
+    expect(calls.filter((c) => c.path === '/api/chat')).toHaveLength(0);
+  });
+});
 
 describe('agent chat with face approval (Mock)', () => {
   it('runs a read with no approval and draws the standard cast', async () => {

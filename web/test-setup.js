@@ -18,7 +18,7 @@ if (typeof globalThis.localStorage?.clear !== 'function') {
   } });
 }
 window.matchMedia ||= (query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
-window.scrollTo ||= (() => {});
+window.scrollTo = () => {};
 Element.prototype.scrollTo ||= (() => {});
 Element.prototype.scrollIntoView ||= (() => {});
 Element.prototype.animate ||= (() => ({ cancel() {}, finish() {} }));
