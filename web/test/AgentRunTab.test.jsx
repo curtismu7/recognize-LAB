@@ -71,8 +71,12 @@ describe('one prompt chooser, fill and send, typed sends', () => {
     renderTab();
     fireEvent.change(screen.getByTestId('composer-input'), { target: { value: 'Show my itinerary' } });
     expect(calls.filter((c) => c.path === '/api/chat')).toHaveLength(0);
-    if (key) fireEvent.keyDown(screen.getByTestId('composer-input'), { key });
-    else fireEvent.click(screen.getByTestId('composer-send'));
+    if (key) {
+      const input = screen.getByTestId('composer-input');
+      fireEvent.keyDown(input, { key });
+      // jsdom has no implicit single-line form submission on Enter; the browser pass exercises the native key.
+      fireEvent.submit(input.closest('form'));
+    } else fireEvent.click(screen.getByTestId('composer-send'));
     await waitFor(() => expect(calls.filter((c) => c.path === '/api/chat')).toHaveLength(1));
     expect(calls.find((c) => c.path === '/api/chat').body.prompt).toBe('Show my itinerary');
     expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveTextContent('Flight PGA 104');

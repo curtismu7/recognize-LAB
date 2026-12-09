@@ -207,8 +207,7 @@ export default function AgentRunTab({ pack = 'airlines', source = 'mock', chips 
           agent={<AgentColumn agent={{ initials: 'AG', name: AGENT[pack] ?? 'Assistant', actingFor: 'you' }} status={status} now={nowOf(live)}
             starter={{ title: 'What would you like to do?', blurb: `Reads go straight through. A refund over $200, a ${pack === 'airlines' ? 'miles' : 'points'} transfer or an email change waits for your face. This is a scripted agent, not an LLM.` }}
             turns={turns.map((t) => ({ ...t, steps: t.run?.id === run?.id ? live.shown : t.run?.hops ?? [] }))} scrollKey={turns.length} beat={beat}
-            chips={{ label: 'Try one', items: chips.map((text, i) => ({ id: `chip-${i}`, text, onPick: () => send(text) })) }}
-            picker={{ label: 'All prompts', groups: [{ label: 'Story prompts', items: chips.map((text, i) => ({ id: `all-${i}`, text, onPick: () => send(text) })) }] }}
+            picker={{ label: 'All prompts', fillInput: true, groups: [{ label: 'Story prompts', items: chips.map((text, i) => ({ id: `all-${i}`, text })) }] }}
             composer={{ kind: 'chat', onSubmit: send, running: busy, maxLength: 1024, history: history.current, placeholder: `Ask the ${AGENT[pack] ?? 'assistant'}…` }} />}
           evidence={evidence} />
       </section>
