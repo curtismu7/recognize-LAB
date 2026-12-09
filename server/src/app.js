@@ -126,13 +126,21 @@ export function createApp({ env = process.env, fetchImpl, now = Date.now, log = 
       add({ kind: 'agent-reply', from: 'agent', to: 'browser', verdict: 'ok', title: 'Answer in the chat', fact: run.reply, request: {}, response: { status: 200, headers: JSON_HEADERS, body: { reply: run.reply } }, mockLeg: true });
     } else {
       if (held) held.verdict = 'deny';
-      run.reply = status === 'denied' ? 'Not done: you denied it, so the call did not run.' : `Not done: nobody approved it within ${APPROVAL_MAX_AGE_S} seconds, so the hold lapsed and the call did not run.`;
+      run.reply = status === 'denied' ? `Not done: you denied the ${replyCall(run)}, so it did not run.` : `Not done: the hold lapsed after ${APPROVAL_MAX_AGE_S} seconds without approval for the ${replyCall(run)}, so the call did not run.`;
       add({ kind: 'tool-refused', from: 'gateway', to: 'agent', verdict: 'deny', title: status === 'denied' ? 'The person denied it' : 'The hold lapsed', fact: run.reply, request: {}, response: { status: 403, headers: JSON_HEADERS, body: { error: status === 'denied' ? 'approval_denied' : 'approval_lapsed', challengeId: h.id } }, mockLeg: true });
       add({ kind: 'agent-reply', from: 'agent', to: 'browser', verdict: 'ok', title: 'Answer in the chat', fact: run.reply, request: {}, response: { status: 200, headers: JSON_HEADERS, body: { reply: run.reply } }, mockLeg: true });
     }
     run.status = status;
     record(w, run);
     return true;
+  }
+
+  function replyCall(run) {
+    const c = PACKS[run.pack];
+    const args = run.call.args;
+    if (run.call.tool === 'issue_refund') return `refund of $${Number(args.amount).toLocaleString('en-US')}`;
+    if (run.call.tool === 'transfer_miles') return `transfer of ${Number(args.amount).toLocaleString('en-US')} ${c.transferUnit} to ${args.to}`;
+    return `change of contact email to ${args.email}`;
   }
 
   function replyDone(run, result) {
@@ -268,8 +276,8 @@ export function createApp({ env = process.env, fetchImpl, now = Date.now, log = 
     const run = { id: randomUUID(), source: w.source, pack, prompt: String(req.body.prompt), call: plan.call, decision, status: decision.effect === 'permit' ? 'allowed' : decision.effect === 'refuse' ? 'refused' : 'held', startedAt: new Date(nowMs()).toISOString(), hops: [], attempts: [] };
     let result = null;
     if (decision.effect === 'permit') { result = toolResult(pack, plan.call); run.ran = { at: run.startedAt, result }; run.reply = `Done: ${replyDone(run, result)}`; }
-    else if (decision.effect === 'refuse') run.reply = `I can’t do that: ${decision.reason}`;
-    else run.reply = `This needs your approval: ${decision.reason} Approve it with your face, or deny it.`;
+    else if (decision.effect === 'refuse') run.reply = `I can’t issue the ${replyCall(run)}: ${decision.reason}`;
+    else run.reply = `Waiting for your face to approve the ${replyCall(run)}. ${decision.reason} Approve it with your face, or deny it.`;
     if (decision.effect === 'hold') {
       const h = { id: randomUUID(), runId: run.id, call: plan.call, risky: riskyArgs(plan.call), agent: cast.agent, sub: w.user.sub, person: cast.personName, createdAt: nowMs(), expiresAt: nowMs() + APPROVAL_MAX_AGE_S * 1000, status: 'pending', reason: decision.reason, attempts: [] };
       w.hold = h; run.holdId = h.id;
@@ -299,7 +307,7 @@ export function createApp({ env = process.env, fetchImpl, now = Date.now, log = 
       const face = mock.faceCheck({ transactionData, username: w.user.sub, match: req.body.match, now: nowMs() });
       if (!face.match) {
         const attempt = { at: new Date(nowMs()).toISOString(), kind: 'approval', label: 'Face does not match', real: false, face: { match: false, simulated: true }, check: null, transactionData };
-        h.attempts.push(attempt); const run = runOf(w, h.runId); if (run) { run.attempts = h.attempts; await record(w, run); }
+        h.attempts.push(attempt); const run = runOf(w, h.runId); if (run) { run.attempts = h.attempts; run.reply = `The face did not match: the ${replyCall(run)} is still held and nothing ran. Try the face check again or deny it.`; await record(w, run); }
         return res.json({ approved: false, refused: false, noMatch: true, attempt: publicAttempt(attempt), hold: publicHold(h), run: publicRun(runOf(w, h.runId)) });
       }
       const attempt = await present(w, h, face.jwt, { keySet: mock.jwks(), label: 'Face matches', face: { match: true, simulated: true }, transactionData });
