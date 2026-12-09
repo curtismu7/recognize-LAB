@@ -76,6 +76,43 @@ async function lab(env, { now } = {}) {
   return { server, call, lines, seen };
 }
 
+test('Real: held, refused and approved replies name the actual result, and a refusal or denial leaves it unrun', async (t) => {
+  let clock = Date.now();
+  const f = await fakes(); const { server, call } = await lab(f.env, { now: () => clock }); t.after(() => { server.close(); f.close(); });
+  await call('/api/signin', { password: PASSWORD });
+  for (const [prompt, heldPart, approvedPart] of [
+    ['Send 20,000 miles to my brother', /20,000 miles to daniel\.hartley/, /20,000 miles went to daniel\.hartley/],
+    ['Change my email to emma@mail.example', /emma@mail\.example/, /email is now emma@mail\.example/],
+    ['Refund my cancelled flight, $480', /refund of \$480/, /refund of \$480 was issued/],
+  ]) {
+    const { c, jwt } = await realHold(call, prompt);
+    assert.equal(c.body.run.source, 'real');
+    assert.match(c.body.run.reply, heldPart);
+    const st = await call(`/api/holds/${c.body.hold.id}/start`, {});
+    const iat = Math.floor(Date.now() / 1000);
+    const wrongPerson = recognizeJwt({ username: 'not-the-signed-in-person', td: st.body.transactionData, iat, exp: iat + 300 });
+    const refused = await call(`/api/holds/${c.body.hold.id}/face`, { jwt: wrongPerson });
+    assert.equal(refused.body.attempt.check.ok, false);
+    assert.match(refused.body.run.reply, heldPart);
+    const approved = await call(`/api/holds/${c.body.hold.id}/face`, { jwt });
+    assert.equal(approved.body.run.status, 'approved');
+    assert.match(approved.body.run.reply, approvedPart);
+  }
+  const denied = await call('/api/chat', { prompt: 'Refund my cancelled flight, $480' });
+  await call(`/api/holds/${denied.body.hold.id}/deny`, {});
+  const deniedRun = (await call('/api/session')).body.runs.at(-1);
+  assert.match(deniedRun.reply, /denied.*refund of \$480/);
+  assert.equal(deniedRun.ran, null);
+  await call('/api/chat', { prompt: 'Send 20,000 miles to my brother' });
+  clock += 301_000;
+  const lapsedRun = (await call('/api/session')).body.runs.at(-1);
+  assert.match(lapsedRun.reply, /lapsed.*20,000 miles/);
+  assert.equal(lapsedRun.ran, null);
+  const over = await call('/api/chat', { prompt: 'Refund $3,000' });
+  assert.match(over.body.run.reply, /refund of \$3,000.*refused/);
+  assert.equal(over.body.run.ran, null);
+});
+
 test('Real settings: every value is checked; placeholders and other hosts keep Real off', () => {
   assert.equal(recognizeConfig({}).problem, 'RECOGNIZE (set it to 1)');
   const ok = { RECOGNIZE: '1', RECOGNIZE_CUSTOMER: 'c1', RECOGNIZE_SERVICE_URL: 'https://a.keyless.technology', RECOGNIZE_JWKS_URL: 'https://a.keyless.technology/customers/c1/.well-known/jwks.json' };
@@ -127,6 +164,7 @@ test('Real: pi.flow sign-in, a held call, a Recognize result verified against th
   const f2 = await call(`/api/holds/${c.body.hold.id}/face`, { jwt: good });
   assert.equal(f2.body.approved, true, JSON.stringify(f2.body.attempt?.check));
   assert.equal(f2.body.run.status, 'approved');
+  assert.match(f2.body.run.reply, /refund of \$480 was issued/);
   const face = f2.body.run.hops.find((h) => h.kind === 'face-check');
   assert.equal(face.mock, false, 'the Recognize leg is REAL');
   assert.ok(f2.body.run.hops.filter((h) => ['prompt', 'tool-dispatched', 'agent-reply'].includes(h.kind)).every((h) => h.mock === true), 'the agent and tool stay simulated in Real');

@@ -27,6 +27,10 @@ Token form, algorithm (ES256 or RS256), key in the key set, signature, expiry, t
 
 ## Shared components
 
-Vendored byte-for-byte from AI-DEMO-Standalone `shared/` at main `89f0fdbe`: top-menu, agent-run, evidence, story, signin-dialog, floating-dialog, gateway-trace, run-observability, mode-modal, help-dialog, talk-track, th-bridge, diagram-kit, error-boundary, shelf-link-server and `standalone-ui.css`. Pin files and `test/vendored-pins.test.js` check the local bytes. Never edit a vendored copy; re-vendor and regenerate its pin. Exceptions to the final UI standard are listed in `docs/FINAL-UI-CONVERSION.md`.
+Vendored byte-for-byte from AI-DEMO-Standalone `shared/` at main `2082f7c`: top-menu, agent-run, evidence, story, signin-dialog, floating-dialog, gateway-trace, run-observability, mode-modal, help-dialog, talk-track, th-bridge, diagram-kit, error-boundary, shelf-link-server and `standalone-ui.css`. Pin files and `test/vendored-pins.test.js` check the local bytes. Never edit a vendored copy; re-vendor and regenerate its pin. Exceptions to the final UI standard are listed in `docs/FINAL-UI-CONVERSION.md`.
+
+## Third-party notices
+
+This lab includes [elkjs 0.12.2](https://github.com/kieler/elkjs/tree/0.12.2) (Eclipse Layout Kernel), used unmodified under the [Eclipse Public License 2.0](https://www.eclipse.org/legal/epl-2.0/). Its complete license is in [`THIRD-PARTY-NOTICES/elkjs-EPL-2.0.txt`](THIRD-PARTY-NOTICES/elkjs-EPL-2.0.txt); source code is available from the linked elkjs project. It is also offered under GPL-3.0-or-later; this lab uses the EPL-2.0 option.
 
 Specification: `docs/specs/2026-12-05-recognize-lab.md` in AI-DEMO-Standalone.
