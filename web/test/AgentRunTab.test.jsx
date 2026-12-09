@@ -79,7 +79,7 @@ describe('one prompt chooser, fill and send, typed sends', () => {
     } else fireEvent.click(screen.getByTestId('composer-send'));
     await waitFor(() => expect(calls.filter((c) => c.path === '/api/chat')).toHaveLength(1));
     expect(calls.find((c) => c.path === '/api/chat').body.prompt).toBe('Show my itinerary');
-    expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveTextContent('Flight PGA 104');
+    await waitFor(() => expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveTextContent('Flight PGA 104'));
     expect(screen.getAllByTestId('turn-answer-text').at(-1)).not.toHaveTextContent(/^I ran it/);
   });
 
