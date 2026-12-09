@@ -19,10 +19,11 @@
   },
   "dependencies": {
     "@xyflow/react": "^12.12",
+    "elkjs": "0.12.2",
     "express": "^5.3.0",
+    "motion": "14.14.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "motion": "14.14.0"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
