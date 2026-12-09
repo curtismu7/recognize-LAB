@@ -31,6 +31,34 @@ test('health, info and the default mode', async (t) => {
   assert.deepEqual(Object.keys(i.body.misuses).sort(), Object.keys(MISUSES).sort());
 });
 
+test('Mock replies carry the requested result for every prompt family', async (t) => {
+  const { server, call } = await lab(); t.after(() => server.close());
+  const data = await hold(call, "What's on my itinerary?");
+  assert.match(data.run.reply, /Flight PGA 104, Boston to London, 12 March, seat 14A/);
+  for (const [prompt, part, approvedPart] of [
+    ['Refund my cancelled flight, $480', 'refund of $480', 'refund of $480 was issued'],
+    ['Send 20,000 miles to my brother', '20,000 miles to daniel.hartley', '20,000 miles went to daniel.hartley'],
+    ['Change my email to emma@mail.example', 'email to emma@mail.example', 'email is now emma@mail.example'],
+    ['Refund $3,000', /refund of \$3,000.*refused/, null],
+  ]) {
+    const c = await hold(call, prompt);
+    assert.equal(c.madeCall, true);
+    if (part instanceof RegExp) assert.match(c.run.reply, part);
+    else assert.ok(c.run.reply.toLowerCase().includes(part.toLowerCase()), `${prompt}: ${c.run.reply}`);
+    if (approvedPart) {
+      if (c.run.status === 'held') {
+        const n = await call(`/api/holds/${c.hold.id}/face`, { match: false });
+        assert.match(n.body.run.reply, /face did not match|no face match/i);
+        assert.ok(n.body.run.reply.toLowerCase().includes(part.toLowerCase()), `failed face check still names the call: ${n.body.run.reply}`);
+        await call(`/api/holds/${c.hold.id}/face`, { match: true });
+      }
+      const run = (await call('/api/session')).body.runs.at(-1);
+      assert.equal(run.status, 'approved');
+      assert.ok(run.reply.includes(approvedPart), `${prompt}: ${run.reply}`);
+    }
+  }
+});
+
 test('Mock: a held $480 refund, a face match, the check passes and the call runs once', async (t) => {
   const { server, call } = await lab(); t.after(() => server.close());
   const c = await hold(call);
@@ -56,11 +84,13 @@ test('Mock: no match, Deny and a lapse leave the call unrun', async (t) => {
   assert.equal(n.body.hold.status, 'pending');
   const d = await call(`/api/holds/${c.hold.id}/deny`, {});
   assert.equal(d.body.run.status, 'denied');
+  assert.match(d.body.run.reply, /denied.*refund of \$480/);
   assert.equal(d.body.run.ran, null);
-  c = await hold(call);
+  c = await hold(call, 'Send 20,000 miles to my brother');
   clock += 301_000;
   const s = await call('/api/session');
   assert.equal(s.body.hold.status, 'lapsed');
+  assert.match(s.body.runs.at(-1).reply, /lapsed.*20,000 miles/);
   assert.equal(s.body.runs.at(-1).ran, null);
   assert.equal((await call(`/api/holds/${c.hold.id}/face`, { match: true })).status, 409);
 });

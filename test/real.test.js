@@ -137,6 +137,18 @@ test('Real: pi.flow sign-in, a held call, a Recognize result verified against th
   for (const text of [...seen, ...lines]) { assert.ok(!text.includes(PASSWORD), 'password leaked'); assert.ok(!text.includes(SECRET), 'secret leaked'); }
 });
 
+test('Real read reply carries the itinerary from the simulated tool result', async (t) => {
+  const f = await fakes(); const { server, call } = await lab(f.env); t.after(() => { server.close(); f.close(); });
+  await call('/api/signin', { password: PASSWORD });
+  const c = await call('/api/chat', { prompt: "What's on my itinerary?" });
+  assert.equal(c.body.run.source, 'real');
+  assert.equal(c.body.run.call.tool, 'get_itinerary');
+  assert.equal(c.body.run.status, 'allowed');
+  assert.match(c.body.run.reply, /Flight PGA 104, Boston to London, 12 March, seat 14A/);
+  assert.equal(c.body.run.hops.at(-1).kind, 'agent-reply');
+  assert.equal(c.body.run.hops.at(-1).mock, true, 'the reply remains clearly simulated in Real');
+});
+
 test('Real: the key set down or failing gives 503 and the call stays held', async (t) => {
   const f = await fakes(); const { server, call } = await lab(f.env); t.after(() => { server.close(); f.close(); });
   await call('/api/signin', { password: PASSWORD });
