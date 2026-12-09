@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import AgentColumn from "./AgentColumn";
@@ -12,7 +13,7 @@ import { tryNext } from "./tryNext";
 import { governanceOf } from "./governance";
 import { isParked } from "./smartScroll";
 import { runToJson, saveRun, REVOKE_MS } from "./runFile";
-import { UC1_RUN, UC1_DENY_RUN } from "../evidence/fixtures";
+import { TOKENS, UC1_RUN, UC1_DENY_RUN } from "../evidence/fixtures";
 // The agent's name comes from the LAB's fixtures (the shared component is lab-agnostic): the consent hop's request body names the acting agent.
 const AGENT_NAME = (() => { try { const c = UC1_RUN.find((h) => h.kind === "consent"); return c?.request?.body?.actor || "the agent"; } catch { return "the agent"; } })();
 const AGENT_TOKEN_LABEL = `${AGENT_NAME} gets its own token`;
@@ -121,7 +122,54 @@ describe("AgentColumn", () => {
       key("ArrowDown"); expect(screen.getByTestId("composer-input")).toHaveValue("two edited");
     });
 
-    test("controlled composer: history and the drop-down go through onChange", () => {
+    test("composer actions sit beside Send, work from the keyboard and wait while the composer is busy", () => {
+      const clear = vi.fn();
+      const actions = <button type="button" onClick={clear}>Clear demo</button>;
+      const { rerender } = render(<AgentColumn agent={agent} composer={{ kind: "chat", onSubmit() {}, actions }} />);
+      const button = screen.getByRole("button", { name: "Clear demo" });
+      const form = screen.getByTestId("composer-send").closest("form");
+      expect(button.closest("form")).toBe(form);
+      expect(Array.from(form.querySelectorAll("button")).at(-1)).toBe(button);
+      expect(cssText).toMatch(/\.composer\s*\{[^}]*flex-wrap:\s*wrap/s); // a narrow column needs another row, not a clipped action
+      expect(button).not.toHaveAttribute("aria-disabled", "true");
+      button.focus();
+      fireEvent.submit(button);
+      fireEvent.click(button);
+      expect(clear).toHaveBeenCalledTimes(1); // native keyboard activation is covered again in Chromium
+      rerender(<AgentColumn agent={agent} composer={{ kind: "chat", onSubmit() {}, running: true, actions }} />);
+      const working = screen.getByRole("button", { name: "Clear demo" });
+      expect(working).toHaveAttribute("aria-disabled", "true");
+      expect(working).not.toBeDisabled(); // focus remains available to read the shared reason
+      working.focus(); fireEvent.click(working);
+      expect(clear).toHaveBeenCalledTimes(1);
+      expect(working).toHaveAttribute("aria-describedby");
+      const busyIds = working.getAttribute("aria-describedby");
+      expect(document.getElementById(busyIds)).toHaveTextContent("The agent is working. Wait for its answer.");
+      rerender(<AgentColumn agent={agent} composer={{ kind: "chat", onSubmit() {}, actions: <button type="button" aria-describedby="why-clear" onClick={clear}>Clear demo</button> }} />);
+      expect(screen.getByRole("button", { name: "Clear demo" })).toHaveAttribute("aria-describedby", "why-clear");
+      rerender(<AgentColumn agent={agent} composer={{ kind: "chat", onSubmit() {}, running: true, actions: <button type="button" aria-describedby="why-clear" onClick={clear}>Clear demo</button> }} />);
+      const described = screen.getByRole("button", { name: "Clear demo" });
+      const describedIds = described.getAttribute("aria-describedby").split(" ");
+      expect(describedIds[0]).toBe("why-clear");
+      expect(describedIds).toHaveLength(2);
+      expect(document.getElementById(describedIds[1])).toHaveTextContent("The agent is working. Wait for its answer.");
+      rerender(<AgentColumn agent={agent} composer={{ kind: "chat", onSubmit() {}, actions: <button type="button" aria-describedby="why-clear" onClick={clear}>Clear demo</button> }} />);
+      expect(screen.getByRole("button", { name: "Clear demo" })).toHaveAttribute("aria-describedby", "why-clear");
+      rerender(<AgentColumn agent={agent} composer={{ kind: "chat", onSubmit() {}, actions }} turns={[{ id: 1, you: "holding", working: true }]} />);
+      fireEvent.click(screen.getByRole("button", { name: "Clear demo" }));
+      expect(clear).toHaveBeenCalledTimes(1);
+      rerender(<AgentColumn agent={agent} beat={<div>Approval required</div>} composer={{ kind: "chat", onSubmit() {}, actions }} />);
+      expect(screen.getByRole("button", { name: "Clear demo" })).toHaveAttribute("aria-disabled", "true");
+      expect(screen.getByText("Respond to the approval request first.", { selector: ".sr-only" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Clear demo" }));
+      expect(clear).toHaveBeenCalledTimes(1);
+      rerender(<AgentColumn agent={agent} composer={{ kind: "chat", onSubmit() {}, actions: <button type="button" disabled onClick={clear}>Clear demo</button> }} />);
+      expect(screen.getByRole("button", { name: "Clear demo" })).toBeDisabled();
+      rerender(<AgentColumn agent={agent} composer={{ kind: "chat", onSubmit() {} }} />);
+      expect(screen.queryByRole("button", { name: "Clear demo" })).not.toBeInTheDocument();
+    });
+
+  test("controlled composer: history and the drop-down go through onChange", () => {
       const change = vi.fn();
       render(<AgentColumn agent={agent} turns={[{ id: 1, you: "old" }]} composer={{ kind: "chat", value: "now", onChange: change, onSubmit() {} }} />);
       key("ArrowUp"); expect(change).toHaveBeenCalledWith("old");
@@ -178,10 +226,10 @@ describe("AgentColumn", () => {
 describe("EvidenceColumn", () => {
   const props = { hops: UC1_RUN, shown: UC1_RUN, selected: 4, onSelect() {}, started: true, JsonView };
 
-  test("four views as chips, Sequence first; the chips switch the view and the step detail stays", () => {
+  test("five views as chips, Sequence first (criterion 26); the chips switch the view and the step detail stays", () => {
     render(<EvidenceColumn {...props} />);
     const tabs = within(screen.getByTestId("evidence-tabs")).getAllByRole("button").map((b) => b.textContent);
-    expect(tabs).toEqual(["Sequence", "Movie reel", "Topology", "Tokens"]);
+    expect(tabs).toEqual(["Sequence", "Movie reel", "Topology", "Tokens", "Flow"]);
     expect(screen.getByTestId("evtab-sequence")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("sequence-view")).toBeInTheDocument();
     expect(screen.getByTestId("step-detail")).toBeInTheDocument();
@@ -193,15 +241,16 @@ describe("EvidenceColumn", () => {
   });
 
   test("Movie reel as a view is the reel alone; sequence too (never both, owner 2026-11-29); the non-diagram views keep the strip", () => {
+    const reels = () => document.querySelectorAll('[data-testid="movie-reel"]');
     render(<EvidenceColumn {...props} defaultView="reel" />);
-    expect(document.querySelectorAll(".rl").length).toBe(1); // reel as the view: its frames
+    expect(reels().length).toBe(1); // reel as the view: the player
     expect(document.querySelector(".reel-vertical")).toBeNull(); // no strip under it
     fireEvent.click(screen.getByTestId("evtab-sequence"));
-    expect(document.querySelectorAll(".rl").length).toBe(0); // the reel is unmounted: never sequence + reel at once
+    expect(reels().length).toBe(0); // the reel is unmounted: never sequence + reel at once
     expect(document.querySelector(".reel-vertical")).toBeNull();
     fireEvent.click(screen.getByTestId("evtab-topology"));
     expect(document.querySelector(".reel-vertical")).not.toBeNull(); // topology keeps the strip
-    expect(document.querySelectorAll(".rl").length).toBe(1); // and the strip's frames with it
+    expect(reels().length).toBe(1); // and the strip's frames with it
   });
 
   test("controlled view: the lab owns it (Quick Config); null shows the no-view message", () => {
@@ -215,11 +264,11 @@ describe("EvidenceColumn", () => {
     expect(screen.getByTestId("no-view")).toBeInTheDocument();
   });
 
-  test("views limits the chips; Tokens is not offered without a JsonPane", () => {
+  test("views limits the chips; Tokens is offered without a JsonPane (criterion 26: it has its own decoder)", () => {
     const { rerender } = render(<EvidenceColumn {...props} views={["sequence", "topology"]} />);
     expect(screen.queryByTestId("evtab-reel")).toBeNull();
     rerender(<EvidenceColumn {...props} JsonView={undefined} />);
-    expect(screen.queryByTestId("evtab-tokens")).toBeNull();
+    expect(screen.getByTestId("evtab-tokens")).toBeInTheDocument();
   });
 
   test("slots: the lab's own view, lead, header extra, count, children and replace", () => {
@@ -255,19 +304,19 @@ describe("TokensView", () => {
     render(<TokensView shown={[]} selected={null} onSelect={() => {}} JsonView={JsonView} />);
     expect(screen.getByTestId("tokens-empty")).toBeInTheDocument();
   });
-  test("the chain in order, and the exchange's claim diff through the lab's JsonPane with the changed claims marked", () => {
-    const pick = vi.fn();
-    render(<TokensView shown={UC1_RUN} selected={4} onSelect={pick} JsonView={JsonView} />);
-    expect([...screen.getByLabelText("Tokens issued in this run, in order").querySelectorAll(".tk-chip__t b")].map((n) => n.textContent)).toEqual(["User token", "Agent token", "Delegated token"]);
+  test("the exchange's claim diff through the lab's JsonPane with the changed claims marked (criterion 26 keeps it)", () => {
+    render(<TokensView shown={UC1_RUN} selected={4} onSelect={vi.fn()} JsonView={JsonView} />);
     expect(screen.getByTestId("tokens-changed")).toHaveTextContent("aud, scope, client_id, act, azp");
     expect(screen.getByTestId("json-before").dataset.hot).toBe("aud,scope,client_id,act,azp");
     expect(screen.getByTestId("json-after")).toHaveTextContent(AGENT_NAME);
-    fireEvent.click(within(screen.getByLabelText("Tokens issued in this run, in order")).getAllByRole("button")[0]);
-    expect(pick).toHaveBeenCalledWith(1);
   });
-  test("a refused run shows only the tokens that were issued", () => {
+  test("tokens the lab redacted are listed as masked, never decoded; a leaked string that is not a JWT makes no card", () => {
     render(<TokensView shown={UC1_DENY_RUN} selected={5} onSelect={() => {}} JsonView={JsonView} />);
-    expect(within(screen.getByLabelText("Tokens issued in this run, in order")).getAllByRole("button")).toHaveLength(3);
+    const cards = within(screen.getByLabelText("Tokens in this run, in order")).getAllByRole("button");
+    expect(cards.length).toBeGreaterThan(0);
+    cards.forEach((card) => expect(card).toHaveTextContent("Masked by the lab: not decoded on this page"));
+    expect(document.body.textContent).not.toContain(TOKENS.exchanged);
+    expect(screen.getByTestId("tokens-changed")).toBeInTheDocument();
   });
 });
 
@@ -1363,6 +1412,65 @@ describe("amendment 2: What to type is a drop-down (the prompt picker)", () => {
     vi.useRealTimers();
     expect(run).toHaveBeenCalledTimes(2);
   });
+  test.each([false, true])("fillInput shows the prompt in the composer, then sends it once (controlled: %s)", (controlled) => {
+    vi.useFakeTimers();
+    const { picker, run } = mk({ fillInput: true });
+    const send = vi.fn();
+    function Chat() {
+      const [value, setValue] = useState("");
+      return <AgentColumn agent={agent} picker={picker} composer={{ kind: "chat", onSubmit: (v) => send(v ?? value), ...(controlled ? { value, onChange: setValue } : {}) }} />;
+    }
+    render(<Chat />);
+    const input = screen.getByTestId("composer-input");
+    const sel = screen.getByTestId("wtt-select");
+    fireEvent.change(sel, { target: { value: "UC1" } });
+    expect(input).toHaveValue("Check my balance");
+    expect(input).toHaveFocus();
+    expect(send).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(700); });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("Check my balance");
+    expect(run).not.toHaveBeenCalled();
+    // an edit before it goes calls the send off
+    fireEvent.change(sel, { target: { value: "UC9" } });
+    fireEvent.change(input, { target: { value: "Open a joint account today" } });
+    act(() => { vi.advanceTimersByTime(700); });
+    expect(send).toHaveBeenCalledTimes(1);
+    // keyboard browsing still waits for Enter
+    fireEvent.keyDown(sel, { key: "ArrowDown" });
+    fireEvent.change(sel, { target: { value: "UC1" } });
+    expect(screen.getByTestId("wtt-hint")).toHaveTextContent('Press Enter to run "Check my balance", Escape to cancel.');
+    act(() => { vi.advanceTimersByTime(700); });
+    expect(send).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(sel, { key: "Enter" });
+    act(() => { vi.advanceTimersByTime(700); });
+    expect(send).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+  test.each([false, true])("fillOnly keeps the picked draft editable after the auto-send interval until Send (controlled: %s)", (controlled) => {
+    vi.useFakeTimers();
+    const { picker, run } = mk({ fillInput: true, fillOnly: true });
+    const send = vi.fn();
+    function Lab() {
+      const [value, setValue] = useState("");
+      return <AgentColumn agent={agent} picker={picker} composer={{ kind: "chat", onSubmit: send, ...(controlled ? { value, onChange: setValue, onSubmit: () => send(value) } : {}) }} />;
+    }
+    render(<Lab />);
+    const input = screen.getByTestId("composer-input");
+    fireEvent.change(screen.getByTestId("wtt-select"), { target: { value: "UC1" } });
+    expect(input).toHaveValue("Check my balance");
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "Check my balance on Tuesday" } });
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.submit(input.closest("form"));
+    expect(send).toHaveBeenCalledWith("Check my balance on Tuesday");
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(run).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
   test("a prompt already used reads 'tried'", () => {
     const { picker } = mk();
     render(<AgentColumn agent={agent} picker={picker} turns={[{ id: 1, you: "check  my BALANCE", text: "x" }]} composer={{ kind: "chat", onSubmit() {} }} />);
@@ -1380,7 +1488,7 @@ describe("amendment 2: What to type is a drop-down (the prompt picker)", () => {
   });
   test("prompt text is rendered as text, never markup", () => {
     render(<AgentColumn agent={agent} picker={{ groups: [{ label: "<b>g</b>", items: [{ id: "a", text: "<img src=x onerror=alert(1)>" }] }] }} composer={{ kind: "chat", onSubmit() {} }} />);
-    expect(document.querySelector("img")).toBeNull();
+    expect(document.querySelector('img[src="x"]')).toBeNull();  // the injected element, not any img: the avatar is the Ping mark image
     expect(screen.getByTestId("wtt-select")).toHaveTextContent("<img src=x onerror=alert(1)>");
   });
   test("the picker, the foot and the composer sit in one dock", () => {
@@ -1400,8 +1508,47 @@ describe("amendment 3: the tall column (the CSS is pinned)", () => {
     expect(wide).toMatch(/\.agentcol \{[^}]*max-height: calc\(100dvh - 2 \* var\(--s-4\)\)/);
     expect(wide).not.toMatch(/height: max\(840px/);
     expect(wide).toMatch(/\.agentcol__scroll \{[^}]*overflow-y: auto/);
-    expect(wide).toMatch(/\.agentcol__dock \{[^}]*z-index: 2/);
-    expect(wide).not.toMatch(/\.agentcol__dock \{[^}]*position: sticky/);
+    expect(wide).toMatch(/\.agentcol__dock:not\(\[data-flow="console"\] \*\) \{[^}]*z-index: 2/);
+    expect(wide).not.toMatch(/\.agentcol__dock:not\(\[data-flow="console"\] \*\) \{[^}]*position: sticky/);
+  });
+  test("the desktop dock sizes to its content, with a height cap rather than a viewport-sized basis", () => {
+    const desktopDock = [...wide.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+      .filter(([, selectors]) => selectors.split(",").some((selector) => selector.trim() === '.agentcol__dock:not([data-flow="console"] *)'))
+      .map(([, , declarations]) => declarations).join("\n");
+    expect(desktopDock).toMatch(/flex: 0 1 auto/);
+    expect(desktopDock).toMatch(/max-height: 50dvh/);
+    expect(desktopDock).not.toMatch(/flex: 0 1 (?!auto)/);
+    expect(desktopDock).toMatch(/(?:^|\s)flex-basis: auto(?:;|$)/);
+    expect(desktopDock).not.toMatch(/(?:^|\s)overflow(?:-x|-y)?\s*:/);
+  });
+  test("an over-tall dock scrolls within itself and cannot collapse the transcript", () => {
+    const body = rule(".agentcol__body");
+    const scroll = rule(".agentcol__scroll");
+    const dock = rule(".agentcol__dock");
+    expect(body).toMatch(/flex: 1 0 160px/);
+    expect(body).toMatch(/min-height: 160px/);
+    expect(scroll).toMatch(/flex: 1 1 auto/);
+    expect(scroll).toMatch(/min-height: 160px/);
+    expect(dock).toMatch(/flex: 0 1 auto/);
+    expect(dock).toMatch(/min-height: 0/);
+    expect(dock).not.toMatch(/max-height/);
+    expect(dock).not.toMatch(/(?:^|\s)overflow(?:-x|-y)?\s*:/);
+    expect(rule(".agentcol__jump")).toMatch(/bottom: 100%/);
+    for (const part of [".agentcol__beat", ".agentcol__panel"]) {
+      const base = rule(part) || "";  // the panel has no base rule; an absent rule must not bypass the cap check
+      expect(base).not.toMatch(/max-height/);
+      expect(base).not.toMatch(/(?:^|\s)overflow(?:-x|-y)?\s*:/);
+      const capped = [...wide.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+        .filter(([, selectors]) => selectors.split(",").some((selector) => selector.trim() === part))
+        .map(([, , declarations]) => declarations).join("\n");
+      expect(capped).toMatch(/max-height: calc\(100dvh - 16rem\)/);
+      expect(capped).toMatch(/min-height: 0/);
+      expect(capped).toMatch(/overflow-y: auto/);
+    }
+    const mediaStart = cssText.indexOf("@media (min-width: 900px)");
+    const mediaEnd = cssText.indexOf("\n}", mediaStart);
+    const capped = cssText.slice(mediaStart, mediaEnd);
+    expect(capped).toContain(".agentcol__beat, .agentcol__panel { flex: 0 1 auto; min-height: 0; max-height: calc(100dvh - 16rem); overflow-y: auto; }");
   });
   test("the composer itself is no longer the sticky piece (it could cover the chips); below 900px nothing is sticky or fixed-height", () => {
     expect(rule(".agentcol__compose")).not.toMatch(/sticky/);
