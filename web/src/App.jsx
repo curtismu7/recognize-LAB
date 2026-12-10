@@ -71,7 +71,7 @@ export default function App() {
     } finally { window.dispatchEvent(new CustomEvent('rcg:run-end', { detail: { ok } })); }
   };
   const signOut = async () => { await post('/api/signout'); setResetKey((n) => n + 1); await loadSession(); };
-  const openSignIn = () => (source === 'real' ? setSigninOpen(true) : signIn({}).catch((e) => setError(e.message)));
+  const openSignIn = () => setSigninOpen(true);
 
   useEffect(() => { const choose = (e) => { if (e.detail?.on === true) enterStory.current(); }; window.addEventListener('story:view', choose); return () => window.removeEventListener('story:view', choose); }, []);
   const toggleStory = useCallback((on) => {
@@ -121,8 +121,10 @@ export default function App() {
       </main>
       <footer className="lab-footer">Scripted agent · lab rules · {source === 'real' ? 'Real PingOne sign-in and Recognize face check; agent, policy and tools simulated' : 'everything simulated'} · the lab’s server stands in for the gateway</footer>
       <ModeModal mode={source} suppress={storyOn} storageKey="rcg-mode" lines={MODE_LINES} />
-      <SignInDialog isOpen={signinOpen} onClose={() => setSigninOpen(false)} onSignIn={signIn} title="Sign in with PingOne" storageKey="rcg-signin">
-        <p className="muted">pi.flow: the password goes to PingOne once and is never stored or shown. {session?.realSigninUser ? `The demo user is ${session.realSigninUser}.` : ''}</p>
+      <SignInDialog isOpen={signinOpen} onClose={() => setSigninOpen(false)} onSignIn={signIn} title={source === 'real' ? 'Log in with PingOne' : 'Log in (Mock)'} submitLabel="Log in" usernameLabel={source === 'real' ? 'Username' : 'Simulated username (anything works)'} storageKey="rcg-signin">
+        <p className="muted">{source === 'real'
+          ? <>pi.flow: the password goes to PingOne once and is never stored or shown. {session?.realSigninUser ? `The demo user is ${session.realSigninUser}.` : ''}</>
+          : 'Mock stays simulated: Log in uses Emma Hartley’s lab persona. Nothing is sent to PingOne.'}</p>
       </SignInDialog>
       <HelpDialog isOpen={help} onClose={() => setHelp(false)} sections={HELP_SECTIONS} storageKey="rcg-help" />
       <TalkTrackDialog isOpen={talk || presenter} onClose={() => { setTalk(false); setPresenter(false); }} talk={TALK_TRACK} storageKey="rcg-talk" />

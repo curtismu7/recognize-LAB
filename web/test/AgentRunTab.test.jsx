@@ -102,6 +102,8 @@ describe('agent chat with face approval (Mock)', () => {
     pick("What's on my itinerary?");
     await waitFor(() => expect(calls.some((c) => c.path === '/api/chat' && c.body.prompt === "What's on my itinerary?")).toBe(true));
     await waitFor(() => expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveTextContent(/^Done: your itinerary/), { timeout: 8000 });
+    expect(screen.getByTestId('steps-switch')).not.toBeChecked();
+    await screen.findByTestId('agent-api-call');
     const svg = await screen.findByTestId('sequence-svg');
     for (const actor of ['browser', 'agent', 'gateway', 'mcp']) expect(svg.querySelector(`[data-actor="${actor}"]`), actor).not.toBeNull();
     expect(screen.queryByTestId('beat')).toBeNull();
@@ -183,14 +185,39 @@ describe('review fixes (step 2)', () => {
     await waitFor(() => expect(calls.some((c) => c.path.endsWith('/deny'))).toBe(true));
   });
 
-  it('a send while signed out asks to sign in and never signs in for the person', async () => {
+  it.each(['mock', 'real'])('a %s send while signed out opens Log in and reports an error, never signing in for the person', async (source) => {
     const onSignIn = vi.fn();
-    server({ '/api/chat': { question: 'Please sign in first (Sign in, at the top). The face approval is tied to the person who is signed in.', madeCall: false, signinNeeded: true } });
+    const { calls } = server({ '/api/chat': { question: 'Please sign in first. The face approval is tied to the person who is signed in.', madeCall: false, signinNeeded: true } });
+    renderTab({ source, signedIn: false, onSignIn });
+    pick('Refund my cancelled flight, $480');
+    const error = await screen.findByRole('alert');
+    expect(error).toHaveTextContent('Please sign in first');
+    expect(error).toHaveClass('turn--error');
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+    expect(calls.filter((c) => c.path === '/api/signin')).toHaveLength(0);
+    expect(screen.getByTestId('agent-status')).toHaveTextContent('Refused');
+    expect(screen.getByTestId('agent-status')).not.toHaveTextContent('Done');
+  });
+
+  it('an ordinary question stays informational and does not request Log in', async () => {
+    const onSignIn = vi.fn();
+    server({ '/api/chat': { question: 'Which would you like?', madeCall: false } });
     renderTab({ signedIn: false, onSignIn });
     pick('Refund my cancelled flight, $480');
-    await waitFor(() => expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveTextContent('Please sign in first'));
+    expect(await screen.findByText('Which would you like?')).toBeInTheDocument();
     expect(onSignIn).not.toHaveBeenCalled();
-    expect(screen.getByTestId('agent-status')).toHaveTextContent('Ready');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each(['false', 'true', 1])('a truthy non-boolean signinNeeded (%s) stays informational', async (signinNeeded) => {
+    const onSignIn = vi.fn();
+    server({ '/api/chat': { question: 'Please choose an itinerary option.', signinNeeded } });
+    renderTab({ signedIn: false, onSignIn });
+    pick("What's on my itinerary?");
+    expect(await screen.findByText('Please choose an itinerary option.')).toBeInTheDocument();
+    expect(onSignIn).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByTestId('agent-status')).not.toHaveTextContent('Refused');
   });
 
   it('a refused answer (4xx) is never shown as Done', async () => {
@@ -200,6 +227,8 @@ describe('review fixes (step 2)', () => {
     await waitFor(() => expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveTextContent('Respond to the approval request first.'));
     expect(screen.getByTestId('agent-status')).toHaveTextContent('Refused');
     expect(screen.getByTestId('agent-status')).not.toHaveTextContent('Done');
+    expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveClass('turn--error');
+    expect(screen.getAllByTestId('turn-answer-text').at(-1)).toHaveAttribute('role', 'alert');
   });
 
   it('a misuse the lab rejects says why on the card', async () => {

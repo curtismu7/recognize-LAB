@@ -6,7 +6,7 @@ import FX from './fixtures/mock-run.json';
 vi.mock('../src/StoryRoot.jsx', () => ({ default: ({ go }) => <div data-testid="story-root"><button onClick={() => go('how')}>Story advance</button></div> }));
 
 const reply = (data, status = 200) => Promise.resolve({ ok: status < 400, status, json: async () => data });
-function server({ info = FX.info, user = null } = {}) {
+function server({ info = FX.info, user = null, chat = { question: 'Itinerary ready.', madeCall: true, hops: FX.read.hops, runId: 'run-1', runTitle: 'Read the itinerary' } } = {}) {
   const state = { user, calls: [] };
   vi.spyOn(globalThis, 'fetch').mockImplementation((path, options = {}) => {
     const body = options.body ? JSON.parse(options.body) : undefined;
@@ -15,6 +15,7 @@ function server({ info = FX.info, user = null } = {}) {
     if (path === '/api/session') return reply({ source: info.source, signedIn: Boolean(state.user), user: state.user, runs: [], hold: null, canReuse: false, realSigninUser: info.source === 'real' ? 'emma.real' : null });
     if (path === '/api/signin') { state.user = FX.signin.user; return reply(FX.signin); }
     if (path === '/api/signout') { state.user = null; return reply({ signedIn: false }); }
+    if (path === '/api/chat') return reply(chat);
     if (path === '/api/mode') { info = { ...info, source: body.source }; return reply({ source: body.source }); }
     if (path === '/api/reset') return reply({ reset: true, source: info.source });
     if (path === '/api/recognize/jwks') return reply({ label: 'mock-issued key set', keys: [] });
@@ -43,15 +44,54 @@ describe('application shell', () => {
     expect(MODE_LINES.mock).toContain('Nothing leaves this machine.');
   });
 
-  it('Mock: Sign in is one press (the simulated persona) and the header names her as simulated', async () => {
+  it('Mock: an agent sign-in request opens the shared dialog and explicit login submits an empty object', async () => {
+    sessionStorage.setItem('rcg-mode-seen-mock', '1');
+    const state = server({ chat: { question: 'Please sign in first (Sign in, at the top).', madeCall: false, signinNeeded: true } });
+    render(<App />);
+    fireEvent.change(await screen.findByTestId('wtt-select'), { target: { value: 'all-0' } });
+    const dialog = await screen.findByTestId('signin-dialog');
+    expect(dialog).toHaveTextContent('Mock stays simulated');
+    const answer = await screen.findByTestId('turn-answer-text');
+    expect(answer).toHaveClass('turn--error');
+    expect(answer).toHaveAttribute('role', 'alert');
+    expect(state.calls.filter((call) => call.path === '/api/signin')).toHaveLength(0);
+    fireEvent.change(screen.getByTestId('signin-username'), { target: { value: 'Any simulated name' } });
+    fireEvent.submit(screen.getByTestId('signin-submit').closest('form'));
+    await waitFor(() => expect(state.calls.find((call) => call.path === '/api/signin')?.body).toEqual({}));
+    await waitFor(() => expect(screen.queryByTestId('signin-dialog')).not.toBeInTheDocument());
+  });
+
+  it('Real: an agent sign-in request opens the shared dialog and submits the entered credentials', async () => {
+    const info = { ...FX.info, source: 'real', realMode: true, blockReal: false };
+    sessionStorage.setItem('rcg-mode-seen-real', '1');
+    const state = server({ info, chat: { question: 'Please sign in first.', madeCall: false, signinNeeded: true } });
+    render(<App />);
+    fireEvent.change(await screen.findByTestId('wtt-select'), { target: { value: 'all-0' } });
+    await screen.findByTestId('signin-dialog');
+    fireEvent.change(screen.getByTestId('signin-username'), { target: { value: 'demo.user' } });
+    fireEvent.change(screen.getByTestId('signin-password'), { target: { value: 'test-only-password' } });
+    fireEvent.submit(screen.getByTestId('signin-submit').closest('form'));
+    await waitFor(() => expect(state.calls.find((call) => call.path === '/api/signin')?.body).toEqual({ username: 'demo.user', password: 'test-only-password' }));
+    await waitFor(() => expect(screen.queryByTestId('signin-dialog')).not.toBeInTheDocument());
+  });
+
+  it('Mock: Log in opens the shared dialog, and submission uses the simulated persona', async () => {
     sessionStorage.setItem('rcg-mode-seen-mock', '1');
     const state = server();
     render(<App />);
     fireEvent.click(await screen.findByTestId('sign-in'));
+    const dialog = await screen.findByTestId('signin-dialog');
+    expect(dialog).toHaveTextContent('Mock stays simulated');
+    const submit = screen.getByTestId('signin-submit');
+    expect(submit).toHaveTextContent('Log in');
+    expect(submit).toHaveClass('primary');
+    expect(state.calls.filter((c) => c.path === '/api/signin')).toHaveLength(0);
+    fireEvent.change(screen.getByTestId('signin-username'), { target: { value: 'Any simulated name' } });
+    fireEvent.click(submit);
     await waitFor(() => expect(state.calls.some((c) => c.path === '/api/signin')).toBe(true));
     expect(state.calls.find((c) => c.path === '/api/signin').body).toEqual({});
     expect(await screen.findByTestId('who')).toHaveTextContent('Emma Hartley (simulated)');
-    expect(screen.queryByTestId('signin-dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId('signin-dialog')).toBeNull());
   });
 
   it('signing in from the Menu sheet closes the sheet so the chat is in view', async () => {
@@ -62,6 +102,9 @@ describe('application shell', () => {
     fireEvent.click(menu);
     expect(menu).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click((await screen.findAllByTestId('sheet-sign-in')).at(-1));
+    await screen.findByTestId('signin-dialog');
+    fireEvent.change(screen.getByTestId('signin-username'), { target: { value: 'Any simulated name' } });
+    fireEvent.click(screen.getByTestId('signin-submit'));
     await waitFor(() => expect(menu).toHaveAttribute('aria-expanded', 'false'));
   });
 
@@ -71,7 +114,7 @@ describe('application shell', () => {
     render(<App />);
     fireEvent.click(await screen.findByTestId('sign-in'));
     const dialog = await screen.findByTestId('signin-dialog');
-    expect(dialog).toHaveTextContent('Sign in with PingOne');
+    expect(dialog).toHaveTextContent('Log in with PingOne');
     expect(dialog).toHaveTextContent('The demo user is emma.real.');
     const password = screen.getByTestId('signin-password');
     expect(password).not.toBeNull();
