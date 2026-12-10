@@ -199,6 +199,20 @@ describe('review fixes (step 2)', () => {
     expect(screen.getByTestId('agent-status')).not.toHaveTextContent('Done');
   });
 
+  it('an HTTP failure without a server message says the request failed without opening Log in', async () => {
+    const onSignIn = vi.fn();
+    server({ '/api/chat': () => reply({ signinNeeded: true, question: 'Please sign in first.' }, 503) });
+    renderTab({ signedIn: false, onSignIn });
+    fireEvent.change(screen.getByTestId('composer-input'), { target: { value: 'What is on my itinerary?' } });
+    fireEvent.click(screen.getByTestId('composer-send'));
+    const error = await screen.findByRole('alert');
+    expect(error).toHaveTextContent('The agent request failed. Try again.');
+    expect(error).toHaveClass('turn--error');
+    expect(onSignIn).not.toHaveBeenCalled();
+    expect(screen.getByTestId('agent-status')).toHaveTextContent('Waiting for you');
+    expect(screen.getByTestId('agent-status')).not.toHaveTextContent('Refused');
+  });
+
   it('an ordinary question stays informational and does not request Log in', async () => {
     const onSignIn = vi.fn();
     server({ '/api/chat': { question: 'Which would you like?', madeCall: false } });

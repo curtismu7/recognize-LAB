@@ -106,7 +106,7 @@ export default function AgentRunTab({ pack = 'airlines', source = 'mock', chips 
     if (r.ok && r.data.signinNeeded === true) onSignIn?.();
     setTurns((old) => old.map((t) => {
       if (t.id !== id) return t;
-      if (!r.ok) return { ...t, working: false, text: r.data.message, outcome: 'ERROR' };
+      if (!r.ok) return { ...t, working: false, text: r.data.message || 'The agent request failed. Try again.', outcome: 'ERROR', refused: r.status === 409 && r.data.error === 'hold_pending' };
       if (r.data.question) return { ...t, working: false, text: r.data.question, signinNeeded: r.data.signinNeeded === true, outcome: r.data.signinNeeded === true ? 'ERROR' : undefined };
       return { ...t, working: false, text: r.data.run.reply, run: r.data.run, outcome: outcomeOf(r.data.run) };
     }));
@@ -202,7 +202,7 @@ export default function AgentRunTab({ pack = 'airlines', source = 'mock', chips 
     </EvidenceColumn>
   );
   const last = turns.at(-1);
-  const status = awaiting ? 'held' : busy ? 'running' : last?.signinNeeded || last?.outcome === 'ERROR' || (last?.run === run && outcomeOf(run) === 'DENY') ? 'refused' : last && !last.run ? 'ready' : turns.length ? 'done' : 'ready';
+  const status = awaiting ? 'held' : busy ? 'running' : last?.signinNeeded || last?.refused || (last?.run === run && outcomeOf(run) === 'DENY') ? 'refused' : last?.outcome === 'ERROR' ? 'waiting' : last && !last.run ? 'ready' : turns.length ? 'done' : 'ready';
   return (
     <>
       <section className="agent-tab" aria-label="Agent chat">
