@@ -38,7 +38,7 @@ Sources: 1 and 2 are owner decisions (spec `docs/specs/2026-12-05-recognize-lab.
 - A prompt sent while signed out stays as a turn ("Please sign in first"); signing in starts a fresh chat, so it is typed again.
 - `customer.config.example.json` and `content/customer-story.fixture.json` follow the kit's shape; nothing in the lab reads them yet.
 - The page-CSP server test needs a build (`npm run build` first, as CI does); without `dist/` it is skipped and says so.
-- The Vite dev server uses 7853 (dev only, loopback); it is not a registered shelf port.
+- The Vite dev server uses 5173 with `strictPort` (dev only, loopback); it is not a registered shelf port. Port 7853 belongs to graphql-field-access-LAB's Docker runtime.
 - The app page sends its own CSP (connect-src 'self', frame-ancestors 'self'), so the same-origin scanner frame cannot call out through the parent; the scanner page sends frame-ancestors 'self'.
 - Two red fills can show when signed out (Sign in in the bar and Send once text is typed); they are different actions in the same view. Left as is.
 
