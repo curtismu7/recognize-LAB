@@ -42,6 +42,7 @@ button,a,input,select{min-height:40px}
 .app{min-height:100vh}
 main{max-width:1500px;margin:0 auto;padding:1rem}
 /* Local theme corrections keep pinned shared files byte-identical. */
+.turn--error { color: var(--danger-text); font-weight: var(--w-semi); }
 /* P9 exception is recorded in AgentRunTab.jsx: Send is the one primary inside the pinned AgentColumn. */
 .story-toggle{font-size:.8125rem}
 .story-bar{font-size:.8125rem}

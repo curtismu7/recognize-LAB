@@ -9,6 +9,7 @@ import Json from './components/JsonPane.jsx';
 import GatewayTrace from './gateway-trace/GatewayTrace.jsx';
 import RunObservabilityPanel from './RunObservabilityPanel.jsx';
 import FaceDialog from './FaceDialog.jsx';
+import AgentSignInTurn from './AgentSignInTurn.jsx';
 import './gateway-trace/gateway-trace.css';
 import { get, post } from './api.js';
 import graph from './diagram-data.js';
@@ -100,10 +101,13 @@ export default function AgentRunTab({ pack = 'airlines', source = 'mock', chips 
     window.dispatchEvent(new Event('rcg:run-start'));
     const r = await post('/api/chat', { prompt, pack });
     if (g !== generation.current) return;
+    // The server's flag, not the words: a required sign-in opens the shared
+    // dialog in both modes. Submission remains explicit (Mock uses its persona).
+    if (r.ok && r.data.signinNeeded === true) onSignIn?.();
     setTurns((old) => old.map((t) => {
       if (t.id !== id) return t;
       if (!r.ok) return { ...t, working: false, text: r.data.message, outcome: 'ERROR' };
-      if (r.data.question) return { ...t, working: false, text: r.data.question };
+      if (r.data.question) return { ...t, working: false, text: r.data.question, signinNeeded: r.data.signinNeeded === true, outcome: r.data.signinNeeded === true ? 'ERROR' : undefined };
       return { ...t, working: false, text: r.data.run.reply, run: r.data.run, outcome: outcomeOf(r.data.run) };
     }));
     if (r.ok && r.data.hold) setHold(r.data.hold);
@@ -198,7 +202,7 @@ export default function AgentRunTab({ pack = 'airlines', source = 'mock', chips 
     </EvidenceColumn>
   );
   const last = turns.at(-1);
-  const status = awaiting ? 'held' : busy ? 'running' : last?.outcome === 'ERROR' || (last?.run === run && outcomeOf(run) === 'DENY') ? 'refused' : last && !last.run ? 'ready' : turns.length ? 'done' : 'ready';
+  const status = awaiting ? 'held' : busy ? 'running' : last?.signinNeeded || last?.outcome === 'ERROR' || (last?.run === run && outcomeOf(run) === 'DENY') ? 'refused' : last && !last.run ? 'ready' : turns.length ? 'done' : 'ready';
   return (
     <>
       <section className="agent-tab" aria-label="Agent chat">
@@ -206,7 +210,9 @@ export default function AgentRunTab({ pack = 'airlines', source = 'mock', chips 
         <AgentRunLayout
           agent={<AgentColumn agent={{ initials: 'AG', name: AGENT[pack] ?? 'Assistant', actingFor: 'you' }} status={status} now={nowOf(live)}
             starter={{ title: 'What would you like to do?', blurb: `Reads go straight through. A refund over $200, a ${pack === 'airlines' ? 'miles' : 'points'} transfer or an email change waits for your face. This is a scripted agent, not an LLM.` }}
-            turns={turns.map((t) => ({ ...t, steps: t.run?.id === run?.id ? live.shown : t.run?.hops ?? [] }))} scrollKey={turns.length} beat={beat}
+            turns={turns.map((t) => ({ ...t, steps: t.run?.id === run?.id ? live.shown : t.run?.hops ?? [] }))}
+            renderTurn={(t, { thinking, ...slots }) => <AgentSignInTurn key={t.id} turn={t} newest={t.id === last?.id} thinking={thinking} {...slots} />}
+            scrollKey={turns.length} beat={beat}
             picker={{ label: 'All prompts', fillInput: true, groups: [{ label: 'Story prompts', items: chips.map((text, i) => ({ id: `all-${i}`, text })) }] }}
             composer={{ kind: 'chat', onSubmit: send, running: busy, maxLength: 1024, history: history.current, placeholder: `Ask the ${AGENT[pack] ?? 'assistant'}…` }} />}
           evidence={evidence} />
