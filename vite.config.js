@@ -4,7 +4,8 @@ export default defineConfig({
   plugins: [react()], root: 'web', base: './',
   build: { outDir: '../dist', emptyOutDir: true },
   define: { __LAB_VERSION__: JSON.stringify('0.1.0') },
-  server: { host: '127.0.0.1', port: 7853, proxy: { '/api': 'http://127.0.0.1:7852' } },
+  // Dev only: 7853 belongs to graphql-field-access-LAB's registered Docker runtime.
+  server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:7852' } },
   test: {
     environment: 'jsdom', setupFiles: './test-setup.js', testTimeout: 15000,
     projects: [
