@@ -106,7 +106,7 @@ export default function AgentRunTab({ pack = 'airlines', source = 'mock', chips 
     // Mock is instantaneous locally; let the presenter see the official working mark.
     // Unit tests and Real retain their own timing. The generation check follows the wait.
     if (source === 'mock' && import.meta.env.MODE !== 'test') await new Promise((done) => setTimeout(done, MOCK_THINK_MS));
-    if (g !== generation.current) { setBusy(false); return; }
+    if (g !== generation.current) return;
     // The server's flag, not the words: a required sign-in opens the shared
     // dialog in both modes. Submission remains explicit (Mock uses its persona).
     if (r.ok && r.data.signinNeeded === true) onSignIn?.();

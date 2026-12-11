@@ -188,6 +188,23 @@ describe('Mock answer pause', () => {
     expect(screen.getByTestId('turn-answer-text')).not.toHaveTextContent('Done: your itinerary');
   });
 
+  it('a stale completion leaves a newer same-Mock run working', async () => {
+    vi.useFakeTimers(); vi.stubEnv('MODE', 'production');
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    const { calls } = server(); const view = renderTab(); typedSend();
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    view.rerender(<AgentRunTab pack="airlines" source="mock" chips={CHIPS} misuses={MISUSES} signedIn resetKey={1} />);
+    typedSend();
+    await act(() => vi.advanceTimersByTimeAsync(800));
+    expect(screen.queryByTestId('turn-answer-text')).toBeNull();
+    expect(screen.getByText('Working on it…')).toBeInTheDocument();
+    expect(screen.getByTestId('agent-status')).toHaveTextContent('Running');
+    await act(() => vi.advanceTimersByTimeAsync(101));
+    expect(calls.filter((c) => c.path === '/api/chat')).toHaveLength(2);
+    expect(screen.getByTestId('turn-answer-text')).toHaveTextContent('Done: your itinerary');
+    expect(screen.getAllByTestId('turn')).toHaveLength(1);
+  });
+
   it('docks a held approval after the pause without approving or rerunning it', async () => {
     vi.useFakeTimers(); vi.stubEnv('MODE', 'production');
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
