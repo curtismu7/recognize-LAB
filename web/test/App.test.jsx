@@ -49,6 +49,7 @@ describe('application shell', () => {
     const state = server({ chat: { question: 'Please sign in first (Sign in, at the top).', madeCall: false, signinNeeded: true } });
     render(<App />);
     fireEvent.change(await screen.findByTestId('wtt-select'), { target: { value: 'all-0' } });
+    await waitFor(() => expect(state.calls.filter((call) => call.path === '/api/chat')).toHaveLength(1), { timeout: 4000 });
     const dialog = await screen.findByTestId('signin-dialog');
     expect(dialog).toHaveTextContent('Mock stays simulated');
     const answer = await screen.findByTestId('turn-answer-text');
@@ -67,6 +68,7 @@ describe('application shell', () => {
     const state = server({ info, chat: { question: 'Please sign in first.', madeCall: false, signinNeeded: true } });
     render(<App />);
     fireEvent.change(await screen.findByTestId('wtt-select'), { target: { value: 'all-0' } });
+    await waitFor(() => expect(state.calls.filter((call) => call.path === '/api/chat')).toHaveLength(1), { timeout: 4000 });
     await screen.findByTestId('signin-dialog');
     fireEvent.change(screen.getByTestId('signin-username'), { target: { value: 'demo.user' } });
     fireEvent.change(screen.getByTestId('signin-password'), { target: { value: 'test-only-password' } });

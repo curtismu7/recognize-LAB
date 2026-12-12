@@ -16,6 +16,7 @@ import graph from './diagram-data.js';
 
 export const CAST = ['browser', 'agent', 'gateway', 'authorize', 'hitl', 'mcp'];
 const BEAT_STEPS = ['Request', 'Policy', 'Face check', 'Signature and binding', 'Runs'];
+const MOCK_THINK_MS = 900;
 const AGENT = { airlines: 'PingAir travel assistant', finance: 'Example Bank account assistant', health: 'Example Health care assistant', retail: 'Example Retail order assistant' };
 const fmt = (v) => (typeof v === 'number' ? v.toLocaleString('en-US') : String(v));
 
@@ -61,7 +62,9 @@ export default function AgentRunTab({ pack = 'airlines', source = 'mock', chips 
   const history = useRef([]);
   const run = turns.at(-1)?.run ?? null;
   const hops = run?.hops ?? [];
-  const live = useRevealedHops({ hops, runKey: run?.id ?? '', resetKey });
+  // A pending hold pauses at its held hop. Once answered, historical obligations are
+  // fulfilled: reveal the complete run instead of stopping at the old approval steps.
+  const live = useRevealedHops({ hops, runKey: run?.id ?? '', holds: hold ? 'pause' : 'terminal' });
 
   useEffect(() => {
     generation.current += 1; setTurns([]); setHold(null); setBusy(false); setSelected(null); setFaceOpen(false); setCanReuse(false); history.current = []; onRun?.([]);
@@ -100,6 +103,9 @@ export default function AgentRunTab({ pack = 'airlines', source = 'mock', chips 
     setTurns((old) => [...old, { id, you: prompt, working: true, steps: [] }]);
     window.dispatchEvent(new Event('rcg:run-start'));
     const r = await post('/api/chat', { prompt, pack });
+    // Mock is instantaneous locally; let the presenter see the official working mark.
+    // Unit tests and Real retain their own timing. The generation check follows the wait.
+    if (source === 'mock' && import.meta.env.MODE !== 'test') await new Promise((done) => setTimeout(done, MOCK_THINK_MS));
     if (g !== generation.current) return;
     // The server's flag, not the words: a required sign-in opens the shared
     // dialog in both modes. Submission remains explicit (Mock uses its persona).
@@ -194,7 +200,7 @@ export default function AgentRunTab({ pack = 'airlines', source = 'mock', chips 
   })();
   const traces = tracesOf(run);
   const evidence = (
-    <EvidenceColumn hops={hops} shown={live.shown} selected={selected} onSelect={setSelected} onCloseDetail={() => setSelected(null)} decision={decision} started={hops.length > 0} runKey={run?.id ?? ''} working={live.playing} onReplay={live.replay} onSkip={live.skip} saveTurns={turns.length ? [turns.at(-1)] : []} graph={graph} JsonView={Json} views={['sequence', 'reel', 'topology']} starterCast={CAST} hint="Select a step to see its exact request and response.">
+    <EvidenceColumn hops={hops} shown={live.shown} selected={selected} onSelect={setSelected} onCloseDetail={() => setSelected(null)} decision={decision} started={hops.length > 0} runKey={run?.id ?? ''} working={live.playing} onReplay={live.replay} onSkip={live.skip} saveTurns={turns.length ? [turns.at(-1)] : []} graph={graph} JsonView={Json} views={['sequence', 'reel', 'topology']} holds={hold ? 'pause' : 'terminal'} starterCast={CAST} hint="Select a step to see its exact request and response.">
       <details className="run-details">
         <summary>What the lab gateway checked</summary>
         {traces.length ? <GatewayTrace exchanges={traces} source="mock" basisNote={source === 'real' ? 'This lab’s own server stands in for the gateway and computed every decision here. In Real the face approval it checked was signed by PingOne Recognize; the agent, the policy and the tool are simulated.' : 'This lab’s own server stands in for the gateway and computed every decision here. Every response is simulated; the face approvals are signed by the lab’s simulated Recognize key.'} /> : <p>No call yet.</p>}
